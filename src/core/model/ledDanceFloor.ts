@@ -50,5 +50,16 @@ export const ledDanceFloorSchema = z.object({
       }
     }
   }
+  const halfWidth = (floor.columns * floor.tileWidth + (floor.columns - 1) * floor.gap) / 2;
+  const halfDepth = (floor.rows * floor.tileDepth + (floor.rows - 1) * floor.gap) / 2;
+  const radians = (floor.rotation * Math.PI) / 180;
+  const extentX = Math.abs(Math.cos(radians)) * halfWidth + Math.abs(Math.sin(radians)) * halfDepth;
+  const extentY = Math.abs(Math.sin(radians)) * halfWidth + Math.abs(Math.cos(radians)) * halfDepth;
+  if (Math.abs(floor.position.x) + extentX > 100) {
+    ctx.addIssue({ code: 'custom', path: ['position', 'x'], message: 'La piste dépasse les limites de position des fixtures (-100 à 100 m)' });
+  }
+  if (Math.abs(floor.position.y) + extentY > 100) {
+    ctx.addIssue({ code: 'custom', path: ['position', 'y'], message: 'La piste dépasse les limites de position des fixtures (-100 à 100 m)' });
+  }
 });
 export type LedDanceFloor = z.infer<typeof ledDanceFloorSchema>;
