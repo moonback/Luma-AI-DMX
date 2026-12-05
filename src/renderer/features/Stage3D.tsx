@@ -7,7 +7,7 @@ import { useResolved } from '../components/ui';
 import { useT, type MessageKey } from '../i18n';
 import { buildVisualModel, type VisualFixture } from '../../core/visualizer/model';
 import { BUILTIN_PROFILES } from '../../core/fixtures/builtinProfiles';
-import { autoPatchLedDanceFloor, createLedDanceFloorGrid, mergeLedDanceFloorFixtures, mergeLedDanceFloorProfile, validateLedDanceFloorPatch } from '../../core/visualizer/ledDanceFloor';
+import { autoPatchLedDanceFloor, createLedDanceFloorGrid, mergeLedDanceFloorFixtures, mergeLedDanceFloorProfile, resizeLedDanceFloor, validateLedDanceFloorPatch } from '../../core/visualizer/ledDanceFloor';
 import type { Fixture, FixtureValues, Project } from '../../core/model/schemas';
 import type { LedDanceFloor, LedDanceFloorTile } from '../../core/model/ledDanceFloor';
 import { audienceGlare } from '../../core/visualizer/beam';
@@ -251,17 +251,8 @@ export function Stage3D({ values, groupFilter, inspector = true }: { values?: Fi
     try {
       let next: LedDanceFloor = { ...current, ...changes };
       if (changes.rows !== undefined || changes.columns !== undefined) {
-        const rows = Number(next.rows), columns = Number(next.columns);
-        const previous = new Map(current.tiles.map((tile) => [`${tile.row}:${tile.column}`, tile]));
-        next = {
-          ...next, rows, columns,
-          tiles: Array.from({ length: rows * columns }, (_, index) => {
-            const row = Math.floor(index / columns), column = index % columns;
-            return previous.get(`${row}:${column}`) ?? {
-              id: newId(), row, column, enabled: true, universe: null, address: null,
-            };
-          }),
-        };
+        next = resizeLedDanceFloor(current, Number(next.rows), Number(next.columns), () => newId());
+        next = { ...next, ...changes };
       }
       const floors = project.ledDanceFloors.map((item) => item.id === floorId ? next : item);
       const hasPatchedTiles = next.tiles.some((tile) => tile.universe !== null && tile.address !== null);
