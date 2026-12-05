@@ -8,7 +8,7 @@ import { useT, type MessageKey } from '../i18n';
 import { buildVisualModel, type VisualFixture } from '../../core/visualizer/model';
 import { BUILTIN_PROFILES } from '../../core/fixtures/builtinProfiles';
 import { autoPatchLedDanceFloor, createLedDanceFloorGrid, mergeLedDanceFloorFixtures, mergeLedDanceFloorProfile, resizeLedDanceFloor, validateLedDanceFloorPatch } from '../../core/visualizer/ledDanceFloor';
-import type { Fixture, FixtureValues, Project } from '../../core/model/schemas';
+import { effectParamsSchema, type Effect, type Fixture, type FixtureValues, type Project } from '../../core/model/schemas';
 import type { LedDanceFloor, LedDanceFloorTile } from '../../core/model/ledDanceFloor';
 import { audienceGlare } from '../../core/visualizer/beam';
 import { stageGeometry } from './stage3d/environment';
@@ -303,6 +303,39 @@ export function Stage3D({ values, groupFilter, inspector = true }: { values?: Fi
       profiles: mergeLedDanceFloorProfile(project.profiles),
     });
   };
+  const createLedFloorEffect = async (floorId: string, type: 'rainbow' | 'chase' | 'colorCycle' | 'pulse') => {
+    const floor = project.ledDanceFloors.find((item) => item.id === floorId);
+    if (!floor) return;
+    const fixtureIds = floor.tiles
+      .filter((tile) => tile.enabled && tile.universe !== null && tile.address !== null)
+      .map((tile) => tile.id);
+    if (!fixtureIds.length) {
+      useStore.getState().toast({ kind: 'error', title: 'Piste non patchée', detail: 'Patchez au moins une dalle avant de créer un effet.' });
+      return;
+    }
+    const labels = { rainbow: 'Arc-en-ciel', chase: 'Chenillard', colorCycle: 'Dégradé', pulse: 'Pulsation' };
+    const effect: Effect = {
+      id: newId(),
+      name: `${labels[type]} · ${floor.name}`,
+      type,
+      targets: { fixtureIds, groupIds: [] },
+      params: effectParamsSchema.parse({
+        bpmSync: true,
+        beatsPerCycle: type === 'chase' ? 1 : 4,
+        phaseSpread: type === 'pulse' ? 0 : 1,
+        spatialOrder: type === 'chase' ? 'snake' : 'row',
+        attribute: 'dimmer',
+        width: 1,
+        colors: ['#FF0040', '#00A0FF', '#FFFFFF'],
+      }),
+      priority: 50,
+      blend: 'override',
+      duration: null,
+      trigger: 'manual',
+      origin: 'user',
+    };
+    if (await act({ type: 'effect.upsert', effect })) await act({ type: 'effect.start', id: effect.id });
+  };
   const patchLedFloor = (floorId: string) => {
     const floor = project.ledDanceFloors.find((item) => item.id === floorId);
     if (!floor) return;
@@ -545,7 +578,14 @@ export function Stage3D({ values, groupFilter, inspector = true }: { values?: Fi
                       <label className="small">Écart (m) <input aria-label="Espacement des dalles" type="number" min={0} max={0.2} step={0.001} defaultValue={floor.gap} onBlur={(e) => { const n = Number(e.currentTarget.value); if (Number.isFinite(n) && n >= 0 && n <= 0.2 && n !== floor.gap) updateLedFloor(floor.id, { gap: n }); }} /></label>
                       <label className="small">Rotation (°) <input aria-label="Rotation de la piste" type="number" min={-360} max={360} defaultValue={floor.rotation} onBlur={(e) => { const n = Number(e.currentTarget.value); if (Number.isFinite(n) && n >= -360 && n <= 360 && n !== floor.rotation) updateLedFloor(floor.id, { rotation: n }); }} /></label>
                     </div>
-                    <div className="small dim">Sélectionner une dalle</div>
+                    <div className="small dim">Effets rapides · synchronisés au BPM</div>
+                    <div className="row wrap">
+                      <button type="button" className="chip stage3d-btn" onClick={() => void createLedFloorEffect(floor.id, 'rainbow')}><Sparkles size={12} />Arc-en-ciel</button>
+                      <button type="button" className="chip stage3d-btn" onClick={() => void createLedFloorEffect(floor.id, 'chase')}><Sparkles size={12} />Chenillard</button>
+                      <button type="button" className="chip stage3d-btn" onClick={() => void createLedFloorEffect(floor.id, 'colorCycle')}><Sparkles size={12} />Dégradé</button>
+                      <button type="button" className="chip stage3d-btn" onClick={() => void createLedFloorEffect(floor.id, 'pulse')}><Sparkles size={12} />Pulsation</button>
+                    </div>
+                                        <div className="small dim">Sélectionner une dalle</div>
                     <div className="stage3d-floor-tiles" role="group" aria-label="Sélection des dalles">
                       <label className="small">Rangée
                         <select value={(floor.tiles.find((tile) => tile.id === selectedLedTile?.tileId && selectedLedTile.floorId === floor.id)?.row ?? 0) + 1} onChange={(e) => {
