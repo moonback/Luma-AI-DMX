@@ -7,7 +7,7 @@ import { useResolved } from '../components/ui';
 import { useT, type MessageKey } from '../i18n';
 import { buildVisualModel, type VisualFixture } from '../../core/visualizer/model';
 import { BUILTIN_PROFILES } from '../../core/fixtures/builtinProfiles';
-import { autoPatchLedDanceFloor, createLedDanceFloorGrid, ledDanceFloorFixtures, mergeLedDanceFloorFixtures, mergeLedDanceFloorProfile } from '../../core/visualizer/ledDanceFloor';
+import { autoPatchLedDanceFloor, createLedDanceFloorGrid, mergeLedDanceFloorFixtures, mergeLedDanceFloorProfile } from '../../core/visualizer/ledDanceFloor';
 import type { Fixture, FixtureValues, Project } from '../../core/model/schemas';
 import { audienceGlare } from '../../core/visualizer/beam';
 import { stageGeometry } from './stage3d/environment';
