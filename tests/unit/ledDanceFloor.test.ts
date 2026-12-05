@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { autoPatchLedDanceFloor, createLedDanceFloorGrid, validateLedDanceFloorPatch } from '../../src/core/visualizer/ledDanceFloor';
+import { autoPatchLedDanceFloor, createLedDanceFloorGrid, ledDanceFloorFixtures, LED_DANCE_FLOOR_RGBW_PROFILE, mergeLedDanceFloorFixtures, mergeLedDanceFloorProfile, validateLedDanceFloorPatch } from '../../src/core/visualizer/ledDanceFloor';
 
 const floor = (rows = 2, columns = 2) => ({
   id: 'floor_main', name: 'Piste principale', rows, columns, tileWidth: 0.5, tileDepth: 0.5, gap: 0.005,
@@ -32,6 +32,30 @@ describe('LED dance floor RGBW patch', () => {
     expect(result.tiles[0]).toMatchObject({ universe: 1, address: 5 });
     const collision = { ...floor(1, 1), tiles: [{ ...floor(1, 1).tiles[0], universe: 1, address: 1 }] };
     expect(validateLedDanceFloorPatch(collision, [{ universe: 1, address: 1, channels: 4 }])).toHaveLength(4);
+  });
+
+  it('converts patched tiles into standard RGBW fixtures for the existing engine', () => {
+    const source = floor(2, 2);
+    const patched = autoPatchLedDanceFloor(source, 1, 1);
+    const configured = { ...source, tiles: patched.tiles };
+    const fixtures = ledDanceFloorFixtures(configured);
+    expect(fixtures).toHaveLength(4);
+    expect(fixtures[0]).toMatchObject({
+      id: 'tile_0_0', profileId: LED_DANCE_FLOOR_RGBW_PROFILE.id, mode: 'RGBW 4ch',
+      universe: 1, address: 1, mount: 'floor', height: 0,
+    });
+    expect(fixtures[0]!.tags).toContain('led-dance-floor');
+    expect(mergeLedDanceFloorProfile([])).toContainEqual(LED_DANCE_FLOOR_RGBW_PROFILE);
+    expect(mergeLedDanceFloorProfile([LED_DANCE_FLOOR_RGBW_PROFILE])).toHaveLength(1);
+  });
+
+  it('replaces generated floor fixtures without touching conventional fixtures', () => {
+    const source = floor(1, 1);
+    const patched = autoPatchLedDanceFloor(source, 1, 1);
+    const generated = ledDanceFloorFixtures({ ...source, tiles: patched.tiles });
+    const conventional = { ...generated[0]!, id: 'fixture_par', name: 'PAR', tags: [] };
+    const merged = mergeLedDanceFloorFixtures([conventional], [{ ...source, tiles: patched.tiles }]);
+    expect(merged.map((fixture) => fixture.id)).toEqual(['fixture_par', 'tile_0_0']);
   });
 
   it('rejects duplicate physical cells and invalid RGBW end addresses', () => {
