@@ -440,6 +440,7 @@ export function buildEnvironment(
       emissive: 0xffffff, emissiveIntensity: 0.28,
     });
     const tiles = new THREE.InstancedMesh(geometry, material, floor.tiles.length);
+    tiles.name = 'led-floor-tiles';
     tiles.instanceMatrix.setUsage(THREE.StaticDrawUsage);
     const dummy = new THREE.Object3D();
     const color = new THREE.Color();
@@ -453,7 +454,7 @@ export function buildEnvironment(
       if (!tile.enabled) color.setHex(0x171b24);
       else if (fixture && tile.universe !== null && tile.address !== null) {
         color.set(fixture.color);
-        color.multiplyScalar(Math.max(0.08, Math.min(1, fixture.intensity)));
+        color.multiplyScalar(Math.max(0, Math.min(1, fixture.intensity)));
       } else color.setHex(0x343b49);
       tiles.setColorAt(index, color);
     });
@@ -503,6 +504,38 @@ const FOG_VERT = /* glsl */ `
   }`;
 
 /** Low smoke (heavy fog machine): three stacked noise sheets just above the floor. Animate with `setLowFog`. */
+/** Update only tile instance colours when live engine values change; the expensive stage geometry stays intact. */
+export function updateLedDanceFloorColors(
+  env: THREE.Group | null,
+  floors: readonly LedDanceFloor[],
+  fixtures: readonly VisualFixture[],
+): void {
+  if (!env || floors.length === 0) return;
+  const byId = new Map(fixtures.map((fixture) => [fixture.id, fixture]));
+  for (const floor of floors) {
+    const group = env.getObjectByName(`led-floor:${floor.id}`);
+    const mesh = group?.getObjectByName('led-floor-tiles') as THREE.InstancedMesh | undefined;
+    if (!mesh) continue;
+    const signature = floor.tiles.map((tile) => {
+      const fixture = byId.get(tile.id);
+      return !tile.enabled ? 'off' : fixture && tile.universe !== null && tile.address !== null
+        ? `${fixture.color}:${fixture.intensity}` : 'unpatched';
+    }).join('|');
+    if (mesh.userData.colorSignature === signature) continue;
+    const color = new THREE.Color();
+    floor.tiles.forEach((tile, index) => {
+      const fixture = byId.get(tile.id);
+      if (!tile.enabled) color.setHex(0x171b24);
+      else if (fixture && tile.universe !== null && tile.address !== null) {
+        color.set(fixture.color).multiplyScalar(Math.max(0, Math.min(1, fixture.intensity)));
+      } else color.setHex(0x343b49);
+      mesh.setColorAt(index, color);
+    });
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.userData.colorSignature = signature;
+  }
+}
+
 export function buildLowFog(stage: StageGeometry): THREE.Group {
   const g = new THREE.Group();
   const geo = new THREE.PlaneGeometry(stage.width + 6, stage.depth + (stage.thrust?.depth ?? 0) + 6);
