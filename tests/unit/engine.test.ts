@@ -252,6 +252,10 @@ describe('effets', () => {
     expect(orderEffectTargets(square, 'centerOut')[0]?.id).toBe('e');
   });
 
+  it('conserve l’ordre du patch par défaut pour les effets des anciens projets', () => {
+    expect(fx({ type: 'chase' }).params.spatialOrder).toBe('patch');
+  });
+
   it('sont déterministes pour une phase donnée', () => {
     for (const type of ['fade', 'pulse', 'chase', 'wave', 'rainbow', 'strobe', 'dimmerWave', 'colorCycle'] as const) {
       const e = fx({ type, params: { phaseSpread: 0.5 } as never });
