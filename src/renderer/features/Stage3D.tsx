@@ -248,7 +248,7 @@ export function Stage3D({ values, groupFilter, inspector = true }: { values?: Fi
     const floor = {
       id: newId(), name: `Piste LED ${project.ledDanceFloors.length + 1}`,
       rows, columns, tileWidth: 0.5, tileDepth: 0.5, gap: 0.005,
-      position: { x: 0, y: 0 }, rotation: 0,
+      position: { x: 0, y: project.visualizer.stageDepth / 2 }, rotation: 0,
       tiles: createLedDanceFloorGrid(rows, columns, () => newId()),
     };
     void act({ type: 'project.update', ledDanceFloors: [...project.ledDanceFloors, floor] });
