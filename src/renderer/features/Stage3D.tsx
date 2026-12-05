@@ -538,7 +538,7 @@ export function Stage3D({ values, groupFilter, inspector = true }: { values?: Fi
               <span key={floor.id} className="row" style={{ gap: 3 }}>
                 <span className="small dim" title={floor.name}>{patched}/{floor.tiles.filter((tile) => tile.enabled).length}</span>
                 <button className="chip stage3d-btn" onClick={() => patchLedFloor(floor.id)} title={`Patch automatique RGBW — ${floor.name}`} data-testid={`led-floor-patch-${floor.id}`}><Lightbulb size={12} /><span className="lbl">Patch</span></button>
-                <details className="stage3d-floor-editor" data-testid={`led-floor-editor-${floor.id}`}>
+                <details className="stage3d-floor-editor" style={{ position: "relative" }} data-testid={`led-floor-editor-${floor.id}`}>
                   <summary className="chip stage3d-btn" title={`Modifier ${floor.name}`}><SlidersHorizontal size={12} /><span className="lbl">Éditer</span></summary>
                   <div className="stage3d-pop" role="group" aria-label={`Paramètres de ${floor.name}`}>
                     <label className="small">Nom <input aria-label="Nom de la piste" defaultValue={floor.name} onBlur={(e) => { if (e.currentTarget.value.trim() && e.currentTarget.value !== floor.name) updateLedFloor(floor.id, { name: e.currentTarget.value.trim() }); }} /></label>
@@ -556,16 +556,26 @@ export function Stage3D({ values, groupFilter, inspector = true }: { values?: Fi
                     </div>
                     <div className="small dim">Sélectionner une dalle</div>
                     <div className="stage3d-floor-tiles" role="group" aria-label="Sélection des dalles">
-                      {floor.tiles.map((tile) => (
-                        <button
-                          key={tile.id}
-                          type="button"
-                          className={`chip ${selectedLedTile?.tileId === tile.id ? 'on' : ''}`}
-                          onClick={() => setSelectedLedTile({ floorId: floor.id, tileId: tile.id })}
-                          aria-pressed={selectedLedTile?.floorId === floor.id && selectedLedTile?.tileId === tile.id}
-                          title={`Dalle ${tile.row + 1}, ${tile.column + 1}`}
-                        >{tile.row + 1}:{tile.column + 1}</button>
-                      ))}
+                      <label className="small">Rangée
+                        <select value={(floor.tiles.find((tile) => tile.id === selectedLedTile?.tileId && selectedLedTile.floorId === floor.id)?.row ?? 0) + 1} onChange={(e) => {
+                          const row = Number(e.currentTarget.value) - 1;
+                          const current = floor.tiles.find((tile) => tile.id === selectedLedTile?.tileId && selectedLedTile.floorId === floor.id);
+                          const tile = floor.tiles.find((item) => item.row === row && item.column === (current?.column ?? 0));
+                          if (tile) setSelectedLedTile({ floorId: floor.id, tileId: tile.id });
+                        }}>
+                          {Array.from({ length: floor.rows }, (_, index) => <option key={index} value={index + 1}>{index + 1}</option>)}
+                        </select>
+                      </label>
+                      <label className="small">Colonne
+                        <select value={(floor.tiles.find((tile) => tile.id === selectedLedTile?.tileId && selectedLedTile.floorId === floor.id)?.column ?? 0) + 1} onChange={(e) => {
+                          const column = Number(e.currentTarget.value) - 1;
+                          const current = floor.tiles.find((tile) => tile.id === selectedLedTile?.tileId && selectedLedTile.floorId === floor.id);
+                          const tile = floor.tiles.find((item) => item.row === (current?.row ?? 0) && item.column === column);
+                          if (tile) setSelectedLedTile({ floorId: floor.id, tileId: tile.id });
+                        }}>
+                          {Array.from({ length: floor.columns }, (_, index) => <option key={index} value={index + 1}>{index + 1}</option>)}
+                        </select>
+                      </label>
                     </div>
                     {selectedLedTile?.floorId === floor.id && (() => {
                       const tile = floor.tiles.find((item) => item.id === selectedLedTile.tileId);
