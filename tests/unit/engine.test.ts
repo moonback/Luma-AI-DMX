@@ -256,6 +256,18 @@ describe('effets', () => {
     expect(fx({ type: 'chase' }).params.spatialOrder).toBe('patch');
   });
 
+  it('maintient une couleur unique constante sur une seule dalle RGBW ciblée', () => {
+    const effect = fx({
+      type: 'colorCycle',
+      targets: { fixtureIds: ['rgbw'], groupIds: [] },
+      params: { colors: ['#FF2400'], speed: 0.01, phaseSpread: 0 } as never,
+    });
+    const first = computeEffect(effect, 0, targets);
+    const later = computeEffect(effect, 12.5, targets);
+    expect(Object.keys(first)).toEqual(['rgbw']);
+    expect(first.rgbw).toEqual(later.rgbw);
+  });
+
   it('sont déterministes pour une phase donnée', () => {
     for (const type of ['fade', 'pulse', 'chase', 'wave', 'rainbow', 'strobe', 'dimmerWave', 'colorCycle'] as const) {
       const e = fx({ type, params: { phaseSpread: 0.5 } as never });
