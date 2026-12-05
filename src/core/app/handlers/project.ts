@@ -99,6 +99,7 @@ export async function handleProject(app: AppService, cmd: CommandIn<'project' | 
         }
         if (cmd.meta) Object.assign(d.meta, Object.fromEntries(Object.entries(cmd.meta).filter(([, v]) => v !== undefined)));
         if (cmd.show) Object.assign(d.show, Object.fromEntries(Object.entries(cmd.show).filter(([, v]) => v !== undefined)));
+        if (cmd.ledDanceFloors) d.ledDanceFloors = cmd.ledDanceFloors;
         if (cmd.visualizer) Object.assign(d.visualizer, Object.fromEntries(Object.entries(cmd.visualizer).filter(([, v]) => v !== undefined)));
       });
       if (cmd.show?.bpm) e.bpm = cmd.show.bpm;
