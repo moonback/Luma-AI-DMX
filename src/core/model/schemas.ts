@@ -244,6 +244,8 @@ export const effectParamsSchema = z.object({
   /** Fraction of a cycle spread across target fixtures (0 = all in sync). */
   phaseSpread: unitSchema.default(0),
   direction: z.enum(['forward', 'reverse', 'pingpong']).default('forward'),
+  /** Spatial traversal order, primarily for LED floor tiles. */
+  spatialOrder: z.enum(['patch', 'row', 'column', 'snake', 'centerOut']).default('patch'),
   colors: z.array(hexColorSchema).max(16).default([]),
   attribute: attributeSchema.default('dimmer'),
   shape: z.enum(['circle', 'figure8', 'pan', 'tilt', 'pingpong', 'zigzag']).default('circle'),
