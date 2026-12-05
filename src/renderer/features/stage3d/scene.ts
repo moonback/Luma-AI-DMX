@@ -12,7 +12,7 @@ import type { Project, StageProp, Truss } from '../../../core/model/schemas';
 import { followTruss, snapToTrusses, snapTrussEnds } from '../../../core/visualizer/truss';
 import { beamDirection, type StageGeometry } from '../../../core/visualizer/beam';
 import { buildRig, disposeGeometries, disposeRig, rigKey, updateRig, type Rig } from './rig';
-import { buildEnvironment, buildLowFog, disposeGroup, propObjectName, setLowFog, trussObjectName } from './environment';
+import { buildEnvironment, buildLowFog, disposeGroup, propObjectName, setLowFog, trussObjectName, updateLedDanceFloorColors } from './environment';
 import { disposeTextures } from './textures';
 import { buildPerformer, buildScreen, disposeScreen, screenKey, updatePerformer, updateScreen, type PerformerRig, type ScreenRig } from './actors';
 import { LIGHT_BUDGET, RealLights, applyAmbience, buildFloorReflector, disposeReflector, roomReflections, type AmbienceId, type FloorId } from './quality';
@@ -439,6 +439,7 @@ export function mountStage3D(el: HTMLDivElement, latest: { readonly current: Sta
       envKey = k;
       ambienceKey = ''; // the floor mirror follows the stage outline
     }
+    updateLedDanceFloorColors(env, latest.current.ledDanceFloors, m);
     const ak = `${p.ambience}|${p.floor}|${envKey}`;
     const lk = `${p.ambience}|${p.room}`;
     if (lk !== lightKey) { lightKey = lk; applyAmbience(p.ambience, scene, hemi, key, p.room); }
