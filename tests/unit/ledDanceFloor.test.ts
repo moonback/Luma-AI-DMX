@@ -58,6 +58,11 @@ describe('LED dance floor RGBW patch', () => {
     expect(merged.map((fixture) => fixture.id)).toEqual(['fixture_par', 'tile_0_0']);
   });
 
+  it('rejects a physical floor footprint outside the stage coordinate range', () => {
+    const oversized = { ...floor(64, 64), tileWidth: 5, tileDepth: 5, gap: 0.1 };
+    expect(validateLedDanceFloorPatch(oversized).some((message) => message.includes('dépasse les limites'))).toBe(true);
+  });
+
   it('rejects duplicate physical cells and invalid RGBW end addresses', () => {
     const duplicate = { ...floor(1, 2), tiles: [floor(1, 2).tiles[0]!, { ...floor(1, 2).tiles[1]!, column: 0 }] };
     expect(validateLedDanceFloorPatch(duplicate).some((message) => message.includes('même position'))).toBe(true);
