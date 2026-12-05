@@ -30,7 +30,7 @@ describe('LED dance floor RGBW patch', () => {
   it('skips occupied slots and detects an occupied-range collision', () => {
     const result = autoPatchLedDanceFloor(floor(1, 1), 1, 1, [{ universe: 1, address: 1, channels: 4 }]);
     expect(result.tiles[0]).toMatchObject({ universe: 1, address: 5 });
-    const collision = { ...floor(1, 1), tiles: [{ ...floor(1, 1).tiles[0], universe: 1, address: 1 }] };
+    const collision = { ...floor(1, 1), tiles: [{ ...floor(1, 1).tiles[0]!, universe: 1, address: 1 }] };
     expect(validateLedDanceFloorPatch(collision, [{ universe: 1, address: 1, channels: 4 }])).toHaveLength(4);
   });
 
@@ -59,9 +59,9 @@ describe('LED dance floor RGBW patch', () => {
   });
 
   it('rejects duplicate physical cells and invalid RGBW end addresses', () => {
-    const duplicate = { ...floor(1, 2), tiles: [floor(1, 2).tiles[0], { ...floor(1, 2).tiles[1], column: 0 }] };
+    const duplicate = { ...floor(1, 2), tiles: [floor(1, 2).tiles[0]!, { ...floor(1, 2).tiles[1]!, column: 0 }] };
     expect(validateLedDanceFloorPatch(duplicate).some((message) => message.includes('même position'))).toBe(true);
-    const invalid = { ...floor(1, 1), tiles: [{ ...floor(1, 1).tiles[0], universe: 1, address: 510 }] };
+    const invalid = { ...floor(1, 1), tiles: [{ ...floor(1, 1).tiles[0]!, universe: 1, address: 510 }] };
     expect(validateLedDanceFloorPatch(invalid).some((message) => message.includes('maximale : 509'))).toBe(true);
   });
 });
