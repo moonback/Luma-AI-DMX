@@ -9,6 +9,7 @@ import { buildVisualModel, type VisualFixture } from '../../core/visualizer/mode
 import { BUILTIN_PROFILES } from '../../core/fixtures/builtinProfiles';
 import { autoPatchLedDanceFloor, createLedDanceFloorGrid, mergeLedDanceFloorFixtures, mergeLedDanceFloorProfile, validateLedDanceFloorPatch } from '../../core/visualizer/ledDanceFloor';
 import type { Fixture, FixtureValues, Project } from '../../core/model/schemas';
+import type { LedDanceFloor, LedDanceFloorTile } from '../../core/model/ledDanceFloor';
 import { audienceGlare } from '../../core/visualizer/beam';
 import { stageGeometry } from './stage3d/environment';
 import { AMBIENCES, FLOORS, LIGHT_BUDGET, type AmbienceId, type FloorId } from './stage3d/quality';
@@ -244,11 +245,11 @@ export function Stage3D({ values, groupFilter, inspector = true }: { values?: Fi
   const [hover, setHover] = useState<{ x: number; y: number; f: VisualFixture } | null>(null);
   const [selectedLedTile, setSelectedLedTile] = useState<{ floorId: string; tileId: string } | null>(null);
   const setPrefs = (p: Partial<Prefs>) => setPrefsState((cur) => { const n = { ...cur, ...p }; savePrefs(n); return n; });
-  const updateLedFloor = (floorId: string, changes: Record<string, unknown>) => {
+  const updateLedFloor = (floorId: string, changes: Partial<LedDanceFloor>) => {
     const current = project.ledDanceFloors.find((item) => item.id === floorId);
     if (!current) return;
     try {
-      let next = { ...current, ...changes };
+      let next: LedDanceFloor = { ...current, ...changes };
       if (changes.rows !== undefined || changes.columns !== undefined) {
         const rows = Number(next.rows), columns = Number(next.columns);
         const previous = new Map(current.tiles.map((tile) => [`${tile.row}:${tile.column}`, tile]));
@@ -290,11 +291,11 @@ export function Stage3D({ values, groupFilter, inspector = true }: { values?: Fi
       const mode = profile?.modes.find((item) => item.name === fixture.mode);
       return { universe: fixture.universe, address: fixture.address, channels: mode?.channels.length ?? 513 - fixture.address, label: fixture.name };
     });
-  const updateLedTile = (floorId: string, tileId: string, changes: Record<string, unknown>) => {
+  const updateLedTile = (floorId: string, tileId: string, changes: Partial<LedDanceFloorTile>) => {
     const floor = project.ledDanceFloors.find((item) => item.id === floorId);
     const tile = floor?.tiles.find((item) => item.id === tileId);
     if (!floor || !tile) return;
-    const nextTile = { ...tile, ...changes };
+    const nextTile: LedDanceFloorTile = { ...tile, ...changes };
     if (nextTile.universe !== null && nextTile.address !== null) {
       const nextFloor = { ...floor, tiles: floor.tiles.map((item) => item.id === tileId ? nextTile : item) };
       const issues = validateLedDanceFloorPatch(nextFloor, occupiedLedRanges(floorId));
