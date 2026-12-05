@@ -26,8 +26,8 @@ type Json = Record<string, unknown>;
  * Format history:
  *  v1 – first internal development format: patch stored under `fixtures`, no `audio`/`visualizer` sections.
  *  v2 – `patch` key, audio-reactive and visualizer settings.
- *  v3 – current: `music` (analysed tracks, Song-to-Show plans). Older apps refuse v3 files instead of silently
- *       dropping the section.
+ *  v3 – `music` (analysed tracks, Song-to-Show plans).
+ *  v4 – `ledDanceFloors` (independently addressable RGBW square LED tiles).
  * Each migration takes the previous version's JSON and returns the next version's JSON.
  */
 const MIGRATIONS: Record<number, (p: Json) => Json> = {
