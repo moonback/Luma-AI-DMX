@@ -123,3 +123,20 @@ Cette cartographie est fondée sur l'inspection des sources. Le dépôt contient
 - Découverte automatique des dalles propriétaires.
 - RDM ou configuration bidirectionnelle des contrôleurs de dalles.
 - Simulation certifiée de puissance, alimentation, charge ou sécurité électrique.
+
+
+## État d'implémentation — éditeur Stage3D
+
+La branche de fonctionnalité contient maintenant une première interface d'édition dans Stage3D :
+
+- Création d'une piste initialisée en grille 4 × 4.
+- Réglage du nom, des rangées/colonnes, de la largeur/profondeur d'une dalle, de l'écart, de la position et de la rotation.
+- Redimensionnement conservant l'identité, l'activation et le patch des dalles qui restent dans la grille ; les nouvelles dalles restent non patchées.
+- Sélection d'une dalle par rangée et colonne, activation/désactivation, édition manuelle de l'univers et de l'adresse, et retrait du patch.
+- Vérification des collisions DMX contre les fixtures existantes et les autres dalles de la piste avant l'application d'une adresse manuelle.
+- Mise à jour des fixtures générées quand les dimensions ou la position de la piste changent.
+- Rendu instancié et actualisation des couleurs depuis les valeurs du moteur.
+
+Les tests unitaires couvrent aussi le redimensionnement avec conservation des identifiants et adresses des dalles conservées.
+
+**Validation encore requise :** exécuter `npm run check`, vérifier les interactions dans l'application Electron, confirmer les performances avec une grille dense et tester sur un contrôleur RGBW réel. Aucune sortie physique n'est activée par ces changements.
