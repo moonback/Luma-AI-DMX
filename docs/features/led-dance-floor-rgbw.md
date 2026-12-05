@@ -154,4 +154,4 @@ Le moteur d'effets accepte désormais un ordre spatial de parcours des fixtures 
 
 Cet ordre est appliqué aux effets qui répartissent leur phase ou leur progression entre les fixtures, notamment les chenillards, arcs-en-ciel, vagues et cycles de couleurs. Le choix reste compatible avec les anciens projets grâce à la valeur par défaut « Patch ».
 
-Dans l'éditeur Stage3D, chaque piste patchée propose quatre lancements rapides synchronisés au BPM : arc-en-ciel, chenillard serpentin, dégradé et pulsation. Ils ciblent uniquement les dalles activées et effectivement patchées, via le moteur d'effets existant.
+Dans l'éditeur Stage3D, chaque piste patchée propose cinq lancements rapides synchronisés au BPM : arc-en-ciel, chenillard serpentin, dégradé, pulsation et vague. Ils ciblent uniquement les dalles activées et effectivement patchées, via le moteur d'effets existant.
