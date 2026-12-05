@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { autoPatchLedDanceFloor, createLedDanceFloorGrid, ledDanceFloorFixtures, LED_DANCE_FLOOR_RGBW_PROFILE, mergeLedDanceFloorFixtures, mergeLedDanceFloorProfile, validateLedDanceFloorPatch } from '../../src/core/visualizer/ledDanceFloor';
+import { autoPatchLedDanceFloor, createLedDanceFloorGrid, ledDanceFloorFixtures, LED_DANCE_FLOOR_RGBW_PROFILE, mergeLedDanceFloorFixtures, mergeLedDanceFloorProfile, resizeLedDanceFloor, validateLedDanceFloorPatch } from '../../src/core/visualizer/ledDanceFloor';
 
 const floor = (rows = 2, columns = 2) => ({
   id: 'floor_main', name: 'Piste principale', rows, columns, tileWidth: 0.5, tileDepth: 0.5, gap: 0.005,
@@ -13,6 +13,16 @@ describe('LED dance floor RGBW patch', () => {
     expect(tiles).toHaveLength(6);
     expect(tiles.map((tile) => [tile.row, tile.column])).toEqual([[0,0],[0,1],[0,2],[1,0],[1,1],[1,2]]);
     expect(tiles.every((tile) => tile.universe === null && tile.address === null)).toBe(true);
+  });
+
+  it('resizes the grid while preserving retained tile identity and patch data', () => {
+    const source = floor(2, 2);
+    const patched = autoPatchLedDanceFloor(source, 1, 1);
+    const resized = resizeLedDanceFloor({ ...source, tiles: patched.tiles }, 3, 1, (row, column) => `new_${row}_${column}`);
+    expect(resized.tiles).toHaveLength(3);
+    expect(resized.tiles[0]).toMatchObject({ id: 'tile_0_0', universe: 1, address: 1 });
+    expect(resized.tiles[1]).toMatchObject({ id: 'new_1_0', row: 1, column: 0, universe: null, address: null });
+    expect(resized.tiles[2]).toMatchObject({ id: 'new_2_0', row: 2, column: 0, universe: null, address: null });
   });
 
   it('assigns four consecutive channels per tile', () => {
