@@ -105,6 +105,7 @@ export interface StageLatest {
   prefs: Prefs;
   stage: StageGeometry;
   vis: Project['visualizer'];
+  ledDanceFloors: Project['ledDanceFloors'];
   follow: string | null;
   edit: boolean;
   tool: 'translate' | 'rotate';
@@ -423,11 +424,11 @@ export function mountStage3D(el: HTMLDivElement, latest: { readonly current: Sta
     const now = performance.now();
     const { model: m, selection: sel, groupFilter: gf, prefs: p, stage: st, vis: cfg, follow: fid, edit: editing, tool: tl, selSet: selS, spin, solo } = latest.current;
     // Environment follows the stage layout, stage points, trusses, set pieces and the selection (fixtures never add a truss).
-    const k = `${JSON.stringify(st)}|${JSON.stringify(cfg.markers)}|${JSON.stringify(cfg.trusses)}|${propsKey(cfg.props)}|${selS?.id ?? ''}|${modelVersion()}`;
+    const k = `${JSON.stringify(st)}|${JSON.stringify(cfg.markers)}|${JSON.stringify(cfg.trusses)}|${propsKey(cfg.props)}|${JSON.stringify(latest.current.ledDanceFloors)}|${selS?.id ?? ''}|${modelVersion()}`;
     if (k !== envKey) {
       if (env) { scene.remove(env); disposeGroup(env); }
       if (fog) { scene.remove(fog); disposeGroup(fog); }
-      env = buildEnvironment(st, cfg.markers, cfg.trusses, selS?.id ?? null, cfg.props);
+      env = buildEnvironment(st, cfg.markers, cfg.trusses, selS?.id ?? null, cfg.props, latest.current.ledDanceFloors, m);
       // Real-lighting mode: the set receives shadows, the trusses cast them.
       env.traverse((o) => { if (o instanceof THREE.Mesh) { o.receiveShadow = true; o.castShadow = !!(o.userData.trussId || o.userData.propId); } });
       fog = buildLowFog(st);
