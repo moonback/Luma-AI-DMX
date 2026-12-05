@@ -69,6 +69,7 @@ export function ledDanceFloorFixtures(floor: LedDanceFloor): Fixture[] {
         rotation: floor.rotation,
         height: 0,
         mount: 'floor' as const,
+        notes: '',
       };
     });
 }
@@ -84,6 +85,15 @@ export function mergeLedDanceFloorFixtures(existing: readonly Fixture[], floors:
     ids.add(fixture.id);
   }
   return [...ordinary, ...generated];
+}
+
+/** Ensures the internal generic RGBW profile is available to ProjectIndex without replacing user profiles. */
+export function mergeLedDanceFloorProfile(profiles: readonly FixtureProfile[]): FixtureProfile[] {
+  const existing = profiles.find((profile) => profile.id === LED_DANCE_FLOOR_RGBW_PROFILE.id);
+  if (existing && JSON.stringify(existing) !== JSON.stringify(LED_DANCE_FLOOR_RGBW_PROFILE)) {
+    throw new Error(`L'identifiant de profil réservé ${LED_DANCE_FLOOR_RGBW_PROFILE.id} est déjà utilisé`);
+  }
+  return existing ? [...profiles] : [...profiles, LED_DANCE_FLOOR_RGBW_PROFILE];
 }
 
 /** Builds a row-major square-tile grid. Tiles start unpatched and remain safe until explicitly assigned. */
