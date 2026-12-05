@@ -140,3 +140,18 @@ La branche de fonctionnalité contient maintenant une première interface d'édi
 Les tests unitaires couvrent aussi le redimensionnement avec conservation des identifiants et adresses des dalles conservées.
 
 **Validation encore requise :** exécuter `npm run check`, vérifier les interactions dans l'application Electron, confirmer les performances avec une grille dense et tester sur un contrôleur RGBW réel. Aucune sortie physique n'est activée par ces changements.
+
+
+## Effets spatiaux RGBW
+
+Le moteur d'effets accepte désormais un ordre spatial de parcours des fixtures ciblées :
+
+- **Patch** : conserve l'ordre historique du patch.
+- **Rangées** : parcours horizontal, de gauche à droite.
+- **Colonnes** : parcours vertical, de haut en bas.
+- **Serpentin** : alterne le sens de parcours à chaque rangée.
+- **Centre vers l'extérieur** : trie les dalles par distance au centre géométrique de la sélection.
+
+Cet ordre est appliqué aux effets qui répartissent leur phase ou leur progression entre les fixtures, notamment les chenillards, arcs-en-ciel, vagues et cycles de couleurs. Le choix reste compatible avec les anciens projets grâce à la valeur par défaut « Patch ».
+
+Dans l'éditeur Stage3D, chaque piste patchée propose quatre lancements rapides synchronisés au BPM : arc-en-ciel, chenillard serpentin, dégradé et pulsation. Ils ciblent uniquement les dalles activées et effectivement patchées, via le moteur d'effets existant.
