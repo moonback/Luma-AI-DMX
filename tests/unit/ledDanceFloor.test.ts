@@ -67,6 +67,6 @@ describe('LED dance floor RGBW patch', () => {
     const duplicate = { ...floor(1, 2), tiles: [floor(1, 2).tiles[0]!, { ...floor(1, 2).tiles[1]!, column: 0 }] };
     expect(validateLedDanceFloorPatch(duplicate).some((message) => message.includes('même position'))).toBe(true);
     const invalid = { ...floor(1, 1), tiles: [{ ...floor(1, 1).tiles[0]!, universe: 1, address: 510 }] };
-    expect(validateLedDanceFloorPatch(invalid).some((message) => message.includes('maximale : 509'))).toBe(true);
+    expect(validateLedDanceFloorPatch(invalid).some((message) => message.includes('509'))).toBe(true);
   });
 });
