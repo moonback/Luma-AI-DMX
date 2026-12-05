@@ -156,7 +156,7 @@ export function autoPatchLedDanceFloor(
         patched++;
         return assigned;
       }
-      address += 4;
+      address += 1;
     }
     issues.push({ tileId: tile.id, reason: 'Plus de canaux DMX disponibles dans les 64 univers' });
     return { ...tile, universe: null, address: null };
