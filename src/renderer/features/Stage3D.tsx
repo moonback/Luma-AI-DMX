@@ -303,7 +303,7 @@ export function Stage3D({ values, groupFilter, inspector = true }: { values?: Fi
       profiles: mergeLedDanceFloorProfile(project.profiles),
     });
   };
-  const createLedFloorEffect = async (floorId: string, type: 'rainbow' | 'chase' | 'colorCycle' | 'pulse') => {
+  const createLedFloorEffect = async (floorId: string, type: 'rainbow' | 'chase' | 'colorCycle' | 'pulse' | 'wave') => {
     const floor = project.ledDanceFloors.find((item) => item.id === floorId);
     if (!floor) return;
     const fixtureIds = floor.tiles
@@ -313,7 +313,7 @@ export function Stage3D({ values, groupFilter, inspector = true }: { values?: Fi
       useStore.getState().toast({ kind: 'error', title: 'Piste non patchée', detail: 'Patchez au moins une dalle avant de créer un effet.' });
       return;
     }
-    const labels = { rainbow: 'Arc-en-ciel', chase: 'Chenillard', colorCycle: 'Dégradé', pulse: 'Pulsation' };
+    const labels = { rainbow: 'Arc-en-ciel', chase: 'Chenillard', colorCycle: 'Dégradé', pulse: 'Pulsation', wave: 'Vague' };
     const effect: Effect = {
       id: newId(),
       name: `${labels[type]} · ${floor.name}`,
@@ -584,6 +584,7 @@ export function Stage3D({ values, groupFilter, inspector = true }: { values?: Fi
                       <button type="button" className="chip stage3d-btn" onClick={() => void createLedFloorEffect(floor.id, 'chase')}><Sparkles size={12} />Chenillard</button>
                       <button type="button" className="chip stage3d-btn" onClick={() => void createLedFloorEffect(floor.id, 'colorCycle')}><Sparkles size={12} />Dégradé</button>
                       <button type="button" className="chip stage3d-btn" onClick={() => void createLedFloorEffect(floor.id, 'pulse')}><Sparkles size={12} />Pulsation</button>
+                      <button type="button" className="chip stage3d-btn" onClick={() => void createLedFloorEffect(floor.id, 'wave')}><Sparkles size={12} />Vague</button>
                     </div>
                                         <div className="small dim">Sélectionner une dalle</div>
                     <div className="stage3d-floor-tiles" role="group" aria-label="Sélection des dalles">
