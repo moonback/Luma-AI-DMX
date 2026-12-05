@@ -421,6 +421,14 @@ export function Stage3D({ values, groupFilter, inspector = true }: { values?: Fi
       setShowInspector(true);
     }
   }, [selKey]);
+  useEffect(() => {
+    if (!selectedLedTile) return;
+    const floor = project.ledDanceFloors.find((item) => item.id === selectedLedTile.floorId);
+    if (!floor?.tiles.some((tile) => tile.id === selectedLedTile.tileId)) {
+      setSelectedLedTile(null);
+      setExpandedLedFloorId(null);
+    }
+  }, [project.ledDanceFloors, selectedLedTile]);
   const t = useT();
   const latest = useRef({ model, selection, groupFilter, prefs, stage, vis, ledDanceFloors: project.ledDanceFloors, selectedLedTile, follow, edit, tool, selSet, spin, solo });
   latest.current = { model, selection, groupFilter, prefs, stage, vis, ledDanceFloors: project.ledDanceFloors, selectedLedTile, follow, edit, tool, selSet, spin, solo };
