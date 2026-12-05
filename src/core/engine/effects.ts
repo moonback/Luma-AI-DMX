@@ -58,27 +58,28 @@ export function orderEffectTargets<T extends { fixture: { position?: { x: number
   if (positioned.length !== targets.length) return [...targets];
   const xs = positioned.map((target) => target.fixture.position!.x);
   const ys = positioned.map((target) => target.fixture.position!.y);
+  const rows = [...new Set(ys)].sort((a, b) => b - a);
   const centerX = (Math.min(...xs) + Math.max(...xs)) / 2;
   const centerY = (Math.min(...ys) + Math.max(...ys)) / 2;
   const compareRow = (a: T, b: T) => {
     const dy = b.fixture.position!.y - a.fixture.position!.y;
-    return Math.abs(dy) > 0.0001 ? dy : a.fixture.position!.x - b.fixture.position!.x;
+    return dy || a.fixture.position!.x - b.fixture.position!.x;
   };
   return [...positioned].sort((a, b) => {
     const pa = a.fixture.position!, pb = b.fixture.position!;
     if (order === 'row') return compareRow(a, b);
     if (order === 'column') {
       const dx = pa.x - pb.x;
-      return Math.abs(dx) > 0.0001 ? dx : pb.y - pa.y;
+      return dx || pb.y - pa.y;
     }
     if (order === 'centerOut') {
       const da = Math.hypot(pa.x - centerX, pa.y - centerY);
       const db = Math.hypot(pb.x - centerX, pb.y - centerY);
       return da - db || compareRow(a, b);
     }
-    const row = compareRow(a, b);
-    if (Math.abs(pa.y - pb.y) > 0.0001) return row;
-    const rowIndex = Math.round((Math.max(...ys) - pa.y) / Math.max(0.0001, Math.min(...ys.map((y) => Math.abs(y - pa.y)).filter((d) => d > 0.0001), 1)));
+    const rowDelta = pb.y - pa.y;
+    if (rowDelta) return rowDelta;
+    const rowIndex = rows.indexOf(pa.y);
     return rowIndex % 2 === 0 ? pa.x - pb.x : pb.x - pa.x;
   });
 }
