@@ -90,6 +90,7 @@ export function orderEffectTargets<T extends { fixture: { position?: { x: number
  * Band followers (bassFollow, brightnessColor) read `audio` and output nothing without it.
  */
 export function computeEffect(effect: Effect, phase: number, targets: readonly ResolvedFixture[], audio: AudioBands | null = null): FixtureValues {
+  targets = orderEffectTargets(targets, effect.params.spatialOrder);
   const out: FixtureValues = {};
   const n = targets.length;
   const [lo, hi] = range(effect);
