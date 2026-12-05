@@ -512,9 +512,11 @@ export type MusicTrack = z.infer<typeof musicTrackSchema>;
 /* ------------------------------------------------------------------ */
 
 export * from './stage';
+export * from './ledDanceFloor';
+import { ledDanceFloorSchema } from './ledDanceFloor';
 import { stageShapeSchema, thrustSchema, stageMarkerSchema, stageViewSchema, trussSchema, performerSchema, screenSchema, propSchema } from './stage';
 
-export const PROJECT_FORMAT_VERSION = 3;
+export const PROJECT_FORMAT_VERSION = 4;
 
 export const projectSchema = z.object({
   format: z.literal('luma-ai-dmx-project'),
@@ -531,6 +533,8 @@ export const projectSchema = z.object({
   /** Custom / imported profiles. Built-in profiles are referenced by id and not embedded. */
   profiles: z.array(profileSchema).default([]),
   patch: z.array(fixtureSchema).default([]),
+  /** Independently addressable RGBW square LED floor tiles. */
+  ledDanceFloors: z.array(ledDanceFloorSchema).max(32).default([]),
   groups: z.array(groupSchema).default([]),
   palettes: z.array(paletteSchema).default([]),
   scenes: z.array(sceneSchema).default([]),
