@@ -377,6 +377,7 @@ export function mountStage3D(el: HTMLDivElement, latest: { readonly current: Sta
       return;
     }
     const set = !id ? pickSet(e.clientX, e.clientY) : undefined;
+    setLedTile(null);
     st.setSceneSel(set ?? null);
     if (set) st.setSelection([]);
     else if (!id) st.setSelection([]);
