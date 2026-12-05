@@ -436,8 +436,7 @@ export function buildEnvironment(
     group.add(base);
     const geometry = new THREE.BoxGeometry(floor.tileWidth, 0.045, floor.tileDepth);
     const material = new THREE.MeshStandardMaterial({
-      color: 0xffffff, roughness: 0.3, metalness: 0.2,
-      emissive: 0xffffff, emissiveIntensity: 0.28,
+      color: 0xffffff, roughness: 0.3, metalness: 0.12,
     });
     const tiles = new THREE.InstancedMesh(geometry, material, floor.tiles.length);
     tiles.name = 'led-floor-tiles';
