@@ -113,6 +113,27 @@ export function createLedDanceFloorGrid(
   return tiles;
 }
 
+/** Resize a floor while preserving tile IDs, enabled state and patch data in retained cells. */
+export function resizeLedDanceFloor(
+  floor: LedDanceFloor,
+  rows: number,
+  columns: number,
+  createId: (row: number, column: number) => string,
+): LedDanceFloor {
+  if (!Number.isInteger(rows) || rows < 1 || rows > 64 || !Number.isInteger(columns) || columns < 1 || columns > 64) {
+    throw new RangeError('La grille doit contenir entre 1 et 64 rangées et colonnes');
+  }
+  const previous = new Map(floor.tiles.map((tile) => [`${tile.row}:${tile.column}`, tile]));
+  const tiles = Array.from({ length: rows * columns }, (_, index) => {
+    const row = Math.floor(index / columns);
+    const column = index % columns;
+    return previous.get(`${row}:${column}`) ?? {
+      id: createId(row, column), row, column, enabled: true, universe: null, address: null,
+    };
+  });
+  return { ...floor, rows, columns, tiles };
+}
+
 /**
  * Assigns four contiguous RGBW channels per tile, row-major. A tile never straddles universes.
  * Existing fixture ranges and previously assigned floor tiles are treated as occupied.
