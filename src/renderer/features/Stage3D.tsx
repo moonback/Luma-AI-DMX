@@ -6,6 +6,8 @@ import { act, newId } from '../api';
 import { useResolved } from '../components/ui';
 import { useT, type MessageKey } from '../i18n';
 import { buildVisualModel, type VisualFixture } from '../../core/visualizer/model';
+import { BUILTIN_PROFILES } from '../../core/fixtures/builtinProfiles';
+import { autoPatchLedDanceFloor, createLedDanceFloorGrid, ledDanceFloorFixtures, mergeLedDanceFloorFixtures, mergeLedDanceFloorProfile } from '../../core/visualizer/ledDanceFloor';
 import type { Fixture, FixtureValues, Project } from '../../core/model/schemas';
 import { audienceGlare } from '../../core/visualizer/beam';
 import { stageGeometry } from './stage3d/environment';
@@ -241,6 +243,55 @@ export function Stage3D({ values, groupFilter, inspector = true }: { values?: Fi
   const [fps, setFps] = useState(0);
   const [hover, setHover] = useState<{ x: number; y: number; f: VisualFixture } | null>(null);
   const setPrefs = (p: Partial<Prefs>) => setPrefsState((cur) => { const n = { ...cur, ...p }; savePrefs(n); return n; });
+  const addLedFloor = () => {
+    const rows = 4, columns = 4;
+    const floor = {
+      id: newId(), name: `Piste LED ${project.ledDanceFloors.length + 1}`,
+      rows, columns, tileWidth: 0.5, tileDepth: 0.5, gap: 0.005,
+      position: { x: 0, y: 0 }, rotation: 0,
+      tiles: createLedDanceFloorGrid(rows, columns, () => newId()),
+    };
+    void act({ type: 'project.update', ledDanceFloors: [...project.ledDanceFloors, floor] });
+  };
+  const patchLedFloor = (floorId: string) => {
+    const floor = project.ledDanceFloors.find((item) => item.id === floorId);
+    if (!floor) return;
+    const occupied = project.patch
+      .filter((fixture) => !(fixture.tags.includes('led-dance-floor') && fixture.tags.includes(floor.id)))
+      .map((fixture) => {
+        const profile = project.profiles.find((item) => item.id === fixture.profileId) ?? BUILTIN_PROFILES.find((item) => item.id === fixture.profileId);
+        const mode = profile?.modes.find((item) => item.name === fixture.mode);
+        return {
+          universe: fixture.universe, address: fixture.address,
+          channels: mode?.channels.length ?? 513 - fixture.address,
+          label: fixture.name,
+        };
+      });
+    try {
+      const result = autoPatchLedDanceFloor(floor, 1, 1, occupied);
+      if (result.issues.length) {
+        useStore.getState().toast({ kind: 'error', title: 'Patch RGBW incomplet', detail: `${result.patched}/${floor.tiles.filter((tile) => tile.enabled).length} dalles adressées.` });
+      }
+      const floors = project.ledDanceFloors.map((item) => item.id === floor.id ? { ...item, tiles: result.tiles } : item);
+      void act({
+        type: 'project.update',
+        ledDanceFloors: floors,
+        patch: mergeLedDanceFloorFixtures(project.patch, floors),
+        profiles: mergeLedDanceFloorProfile(project.profiles),
+      });
+    } catch (error) {
+      useStore.getState().toast({ kind: 'error', title: 'Patch RGBW impossible', detail: (error as Error).message });
+    }
+  };
+  const removeLedFloor = async (floorId: string) => {
+    const floor = project.ledDanceFloors.find((item) => item.id === floorId);
+    if (!floor || !(await confirmAction({ title: 'Supprimer la piste LED', message: `« ${floor.name} » et ses fixtures patchées seront supprimées du projet.`, confirmLabel: 'Supprimer' }))) return;
+    void act({
+      type: 'project.update',
+      ledDanceFloors: project.ledDanceFloors.filter((item) => item.id !== floorId),
+      patch: project.patch.filter((fixture) => !fixture.tags.includes(floorId)),
+    });
+  };
 
   const vis = project.visualizer;
   const stage = useMemo(() => stageGeometry(vis, model), [vis, model]);
@@ -427,6 +478,21 @@ export function Stage3D({ values, groupFilter, inspector = true }: { values?: Fi
               </label>
             </>
           )}
+        </div>
+
+        {/* Pistes LED RGBW */}
+        <div className="stage3d-group" role="group" aria-label="Pistes LED RGBW" data-testid="led-floor-tools">
+          <button className="chip stage3d-btn" onClick={addLedFloor} title="Ajouter une piste de dalles RGBW" data-testid="led-floor-add"><Plus size={13} /> <span className="lbl">Piste LED</span></button>
+          {project.ledDanceFloors.map((floor) => {
+            const patched = floor.tiles.filter((tile) => tile.enabled && tile.universe !== null && tile.address !== null).length;
+            return (
+              <span key={floor.id} className="row" style={{ gap: 3 }}>
+                <span className="small dim" title={floor.name}>{patched}/{floor.tiles.filter((tile) => tile.enabled).length}</span>
+                <button className="chip stage3d-btn" onClick={() => patchLedFloor(floor.id)} title={`Patch automatique RGBW — ${floor.name}`} data-testid={`led-floor-patch-${floor.id}`}><Lightbulb size={12} /><span className="lbl">Patch</span></button>
+                <button className="chip stage3d-btn icon-only" onClick={() => void removeLedFloor(floor.id)} title={`Supprimer ${floor.name}`} aria-label={`Supprimer ${floor.name}`} data-testid={`led-floor-delete-${floor.id}`}><Trash2 size={12} /></button>
+              </span>
+            );
+          })}
         </div>
 
         {/* Rendu */}
