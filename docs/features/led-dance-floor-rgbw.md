@@ -155,3 +155,16 @@ Le moteur d'effets accepte désormais un ordre spatial de parcours des fixtures 
 Cet ordre est appliqué aux effets qui répartissent leur phase ou leur progression entre les fixtures, notamment les chenillards, arcs-en-ciel, vagues et cycles de couleurs. Le choix reste compatible avec les anciens projets grâce à la valeur par défaut « Patch ».
 
 Dans l'éditeur Stage3D, chaque piste patchée propose cinq lancements rapides synchronisés au BPM : arc-en-ciel, chenillard serpentin, dégradé, pulsation et vague. Ils ciblent uniquement les dalles activées et effectivement patchées, via le moteur d'effets existant.
+
+
+## Sélection directe et couleur individuelle
+
+La scène 3D permet maintenant de cliquer directement sur une dalle du maillage instancié :
+
+- Le picking utilise l'index d'instance Three.js pour retrouver l'identifiant stable de la dalle et sa piste.
+- La dalle sélectionnée reçoit un contour cyan et son panneau d'édition s'ouvre automatiquement.
+- La sélection est annulée lorsqu'un autre objet est sélectionné ou si la dalle disparaît après redimensionnement/suppression.
+- Le panneau propose un sélecteur de couleur et applique la couleur via un effet `colorCycle` à couleur unique, ciblant uniquement la fixture de cette dalle.
+- L'application de couleur est désactivée pour une dalle inactive ou non patchée ; aucune commande DMX directe ni sortie physique distincte n'est ajoutée.
+
+Un test moteur vérifie qu'un effet à couleur unique reste constant et ne cible que la fixture RGBW sélectionnée.
