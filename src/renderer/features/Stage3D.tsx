@@ -243,6 +243,35 @@ export function Stage3D({ values, groupFilter, inspector = true }: { values?: Fi
   const [fps, setFps] = useState(0);
   const [hover, setHover] = useState<{ x: number; y: number; f: VisualFixture } | null>(null);
   const setPrefs = (p: Partial<Prefs>) => setPrefsState((cur) => { const n = { ...cur, ...p }; savePrefs(n); return n; });
+  const updateLedFloor = (floorId: string, changes: Record<string, unknown>) => {
+    const current = project.ledDanceFloors.find((item) => item.id === floorId);
+    if (!current) return;
+    try {
+      let next = { ...current, ...changes };
+      if (changes.rows !== undefined || changes.columns !== undefined) {
+        const rows = Number(next.rows), columns = Number(next.columns);
+        const previous = new Map(current.tiles.map((tile) => [`${tile.row}:${tile.column}`, tile]));
+        next = {
+          ...next, rows, columns,
+          tiles: Array.from({ length: rows * columns }, (_, index) => {
+            const row = Math.floor(index / columns), column = index % columns;
+            return previous.get(`${row}:${column}`) ?? {
+              id: newId(), row, column, enabled: true, universe: null, address: null,
+            };
+          }),
+        };
+      }
+      const floors = project.ledDanceFloors.map((item) => item.id === floorId ? next : item);
+      const hasPatchedTiles = next.tiles.some((tile) => tile.universe !== null && tile.address !== null);
+      void act({
+        type: 'project.update',
+        ledDanceFloors: floors,
+        ...(hasPatchedTiles ? { patch: mergeLedDanceFloorFixtures(project.patch, floors) } : {}),
+      });
+    } catch (error) {
+      useStore.getState().toast({ kind: 'error', title: 'Modification de la piste refusée', detail: (error as Error).message });
+    }
+  };
   const addLedFloor = () => {
     const rows = 4, columns = 4;
     const floor = {
@@ -489,6 +518,28 @@ export function Stage3D({ values, groupFilter, inspector = true }: { values?: Fi
               <span key={floor.id} className="row" style={{ gap: 3 }}>
                 <span className="small dim" title={floor.name}>{patched}/{floor.tiles.filter((tile) => tile.enabled).length}</span>
                 <button className="chip stage3d-btn" onClick={() => patchLedFloor(floor.id)} title={`Patch automatique RGBW — ${floor.name}`} data-testid={`led-floor-patch-${floor.id}`}><Lightbulb size={12} /><span className="lbl">Patch</span></button>
+                <details className="stage3d-floor-editor" data-testid={`led-floor-editor-${floor.id}`}>
+                  <summary className="chip stage3d-btn" title={`Modifier ${floor.name}`}><SlidersHorizontal size={12} /><span className="lbl">Éditer</span></summary>
+                  <div className="stage3d-pop" role="group" aria-label={`Paramètres de ${floor.name}`}>
+                    <label className="small">Nom <input aria-label="Nom de la piste" defaultValue={floor.name} onBlur={(e) => { if (e.currentTarget.value.trim() && e.currentTarget.value !== floor.name) updateLedFloor(floor.id, { name: e.currentTarget.value.trim() }); }} /></label>
+                    <div className="row">
+                      <label className="small">Rangées <input aria-label="Nombre de rangées" type="number" min={1} max={64} defaultValue={floor.rows} onBlur={(e) => { const n = Math.max(1, Math.min(64, Math.trunc(Number(e.currentTarget.value) || floor.rows))); if (n !== floor.rows) updateLedFloor(floor.id, { rows: n }); }} /></label>
+                      <label className="small">Colonnes <input aria-label="Nombre de colonnes" type="number" min={1} max={64} defaultValue={floor.columns} onBlur={(e) => { const n = Math.max(1, Math.min(64, Math.trunc(Number(e.currentTarget.value) || floor.columns))); if (n !== floor.columns) updateLedFloor(floor.id, { columns: n }); }} /></label>
+                    </div>
+                    <div className="row">
+                      <label className="small">Largeur (m) <input aria-label="Largeur d'une dalle" type="number" min={0.01} max={5} step={0.01} defaultValue={floor.tileWidth} onBlur={(e) => { const n = Number(e.currentTarget.value); if (Number.isFinite(n) && n > 0 && n <= 5 && n !== floor.tileWidth) updateLedFloor(floor.id, { tileWidth: n }); }} /></label>
+                      <label className="small">Profondeur (m) <input aria-label="Profondeur d'une dalle" type="number" min={0.01} max={5} step={0.01} defaultValue={floor.tileDepth} onBlur={(e) => { const n = Number(e.currentTarget.value); if (Number.isFinite(n) && n > 0 && n <= 5 && n !== floor.tileDepth) updateLedFloor(floor.id, { tileDepth: n }); }} /></label>
+                    </div>
+                    <div className="row">
+                      <label className="small">Écart (m) <input aria-label="Espacement des dalles" type="number" min={0} max={0.2} step={0.001} defaultValue={floor.gap} onBlur={(e) => { const n = Number(e.currentTarget.value); if (Number.isFinite(n) && n >= 0 && n <= 0.2 && n !== floor.gap) updateLedFloor(floor.id, { gap: n }); }} /></label>
+                      <label className="small">Rotation (°) <input aria-label="Rotation de la piste" type="number" min={-360} max={360} defaultValue={floor.rotation} onBlur={(e) => { const n = Number(e.currentTarget.value); if (Number.isFinite(n) && n >= -360 && n <= 360 && n !== floor.rotation) updateLedFloor(floor.id, { rotation: n }); }} /></label>
+                    </div>
+                    <div className="row">
+                      <label className="small">Position X (m) <input aria-label="Position X" type="number" min={-100} max={100} step={0.1} defaultValue={floor.position.x} onBlur={(e) => { const n = Number(e.currentTarget.value); if (Number.isFinite(n) && n >= -100 && n <= 100 && n !== floor.position.x) updateLedFloor(floor.id, { position: { ...floor.position, x: n } }); }} /></label>
+                      <label className="small">Position Y (m) <input aria-label="Position Y" type="number" min={-100} max={100} step={0.1} defaultValue={floor.position.y} onBlur={(e) => { const n = Number(e.currentTarget.value); if (Number.isFinite(n) && n >= -100 && n <= 100 && n !== floor.position.y) updateLedFloor(floor.id, { position: { ...floor.position, y: n } }); }} /></label>
+                    </div>
+                  </div>
+                </details>
                 <button className="chip stage3d-btn icon-only" onClick={() => void removeLedFloor(floor.id)} title={`Supprimer ${floor.name}`} aria-label={`Supprimer ${floor.name}`} data-testid={`led-floor-delete-${floor.id}`}><Trash2 size={12} /></button>
               </span>
             );
