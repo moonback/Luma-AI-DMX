@@ -39,8 +39,7 @@ describe('format de projet', () => {
 
   it('migre un projet v3 vers v4 sans perdre les données et initialise les pistes LED', () => {
     const current = createProject('Piste RGBW');
-    const v3 = { ...current, version: 3 };
-    delete (v3 as Record<string, unknown>).ledDanceFloors;
+    const v3 = { ...current, version: 3, ledDanceFloors: undefined };
     const { project, migratedFrom } = parseProject(JSON.stringify(v3));
     expect(migratedFrom).toBe(3);
     expect(project.ledDanceFloors).toEqual([]);
