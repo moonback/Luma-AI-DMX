@@ -243,7 +243,8 @@ export function Stage3D({ values, groupFilter, inspector = true }: { values?: Fi
   const [error, setError] = useState<string | null>(null);
   const [fps, setFps] = useState(0);
   const [hover, setHover] = useState<{ x: number; y: number; f: VisualFixture } | null>(null);
-  const [selectedLedTile, setSelectedLedTile] = useState<{ floorId: string; tileId: string } | null>(null);\n  const [selectedLedColor, setSelectedLedColor] = useState('#00C8FF');
+  const [selectedLedTile, setSelectedLedTile] = useState<{ floorId: string; tileId: string } | null>(null);
+  const [selectedLedColor, setSelectedLedColor] = useState('#00C8FF');
   const setPrefs = (p: Partial<Prefs>) => setPrefsState((cur) => { const n = { ...cur, ...p }; savePrefs(n); return n; });
   const updateLedFloor = (floorId: string, changes: Partial<LedDanceFloor>) => {
     const current = project.ledDanceFloors.find((item) => item.id === floorId);
@@ -420,8 +421,8 @@ export function Stage3D({ values, groupFilter, inspector = true }: { values?: Fi
     }
   }, [selKey]);
   const t = useT();
-  const latest = useRef({ model, selection, groupFilter, prefs, stage, vis, ledDanceFloors: project.ledDanceFloors, follow, edit, tool, selSet, spin, solo });
-  latest.current = { model, selection, groupFilter, prefs, stage, vis, ledDanceFloors: project.ledDanceFloors, follow, edit, tool, selSet, spin, solo };
+  const latest = useRef({ model, selection, groupFilter, prefs, stage, vis, ledDanceFloors: project.ledDanceFloors, selectedLedTile, follow, edit, tool, selSet, spin, solo });
+  latest.current = { model, selection, groupFilter, prefs, stage, vis, ledDanceFloors: project.ledDanceFloors, selectedLedTile, follow, edit, tool, selSet, spin, solo };
   const api = useRef<StageApi | null>(null);
 
   useEffect(() => {
