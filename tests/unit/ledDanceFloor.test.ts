@@ -22,6 +22,11 @@ describe('LED dance floor RGBW patch', () => {
     expect(result.issues).toEqual([]);
   });
 
+  it('uses the first contiguous four-channel gap rather than skipping a partially occupied block', () => {
+    const result = autoPatchLedDanceFloor(floor(1, 1), 1, 1, [{ universe: 1, address: 1, channels: 1 }]);
+    expect(result.tiles[0]).toMatchObject({ universe: 1, address: 2 });
+  });
+
   it('never splits an RGBW tile across universes', () => {
     const result = autoPatchLedDanceFloor(floor(1, 2), 1, 509);
     expect(result.tiles.map((tile) => [tile.universe, tile.address])).toEqual([[1,509],[2,1]]);
