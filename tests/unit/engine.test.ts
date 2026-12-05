@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { mergeSources } from '../../src/core/engine/merge';
-import { computeEffect, effectRate } from '../../src/core/engine/effects';
+import { computeEffect, effectRate, orderEffectTargets } from '../../src/core/engine/effects';
 import { ProjectIndex } from '../../src/core/engine/resolve';
 import { finalizeFixture, renderFixture } from '../../src/core/engine/render';
 import { TimelineTransport } from '../../src/core/engine/timeline';
@@ -233,6 +233,24 @@ describe('moteur : cues et transitions', () => {
 describe('effets', () => {
   const index = new ProjectIndex(demoProject());
   const targets = index.resolveTargets({ fixtureIds: ['par1', 'par2', 'rgbw'], groupIds: [] });
+
+  it('parcourt les dalles selon leur géométrie : rangées, colonnes, serpentin et centre', () => {
+    const grid = [
+      { id: 'a', fixture: { position: { x: 0, y: 1 } } },
+      { id: 'b', fixture: { position: { x: 1, y: 1 } } },
+      { id: 'c', fixture: { position: { x: 0, y: 0 } } },
+      { id: 'd', fixture: { position: { x: 1, y: 0 } } },
+    ];
+    expect(orderEffectTargets(grid, 'patch').map((tile) => tile.id)).toEqual(['a', 'b', 'c', 'd']);
+    expect(orderEffectTargets(grid, 'row').map((tile) => tile.id)).toEqual(['a', 'b', 'c', 'd']);
+    expect(orderEffectTargets(grid, 'column').map((tile) => tile.id)).toEqual(['a', 'c', 'b', 'd']);
+    expect(orderEffectTargets(grid, 'snake').map((tile) => tile.id)).toEqual(['a', 'b', 'd', 'c']);
+    const square = [
+      ...grid,
+      { id: 'e', fixture: { position: { x: 0.5, y: 0.5 } } },
+    ];
+    expect(orderEffectTargets(square, 'centerOut')[0]?.id).toBe('e');
+  });
 
   it('sont déterministes pour une phase donnée', () => {
     for (const type of ['fade', 'pulse', 'chase', 'wave', 'rainbow', 'strobe', 'dimmerWave', 'colorCycle'] as const) {
