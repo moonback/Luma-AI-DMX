@@ -36,6 +36,7 @@ const MIGRATIONS: Record<number, (p: Json) => Json> = {
     return { ...rest, patch: Array.isArray(fixtures) ? fixtures : [], version: 2 };
   },
   2: (p) => ({ ...p, music: { tracks: [] }, version: 3 }),
+  3: (p) => ({ ...p, ledDanceFloors: [], version: 4 }),
 };
 
 export function migrateProject(raw: unknown): { data: unknown; migratedFrom: number | null } {
