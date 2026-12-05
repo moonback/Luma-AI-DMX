@@ -333,6 +333,7 @@ export function buildEnvironment(
   props: readonly StageProp[] = [],
   ledFloors: readonly LedDanceFloor[] = [],
   fixtures: readonly VisualFixture[] = [],
+  selectedLedTile: { floorId: string; tileId: string } | null = null,
 ): THREE.Group {
   const env = new THREE.Group();
   const { width: W, depth: D, wallHeight: H } = stage;
@@ -440,6 +441,8 @@ export function buildEnvironment(
     });
     const tiles = new THREE.InstancedMesh(geometry, material, floor.tiles.length);
     tiles.name = 'led-floor-tiles';
+    tiles.userData.floorId = floor.id;
+    tiles.userData.tileIds = floor.tiles.map((tile) => tile.id);
     tiles.instanceMatrix.setUsage(THREE.StaticDrawUsage);
     const dummy = new THREE.Object3D();
     const color = new THREE.Color();
@@ -460,6 +463,23 @@ export function buildEnvironment(
     tiles.instanceMatrix.needsUpdate = true;
     if (tiles.instanceColor) tiles.instanceColor.needsUpdate = true;
     group.add(tiles);
+    if (selectedLedTile?.floorId === floor.id) {
+      const selectedIndex = floor.tiles.findIndex((tile) => tile.id === selectedLedTile.tileId);
+      if (selectedIndex >= 0) {
+        const tile = floor.tiles[selectedIndex]!;
+        const outline = new THREE.LineSegments(
+          new THREE.EdgesGeometry(new THREE.BoxGeometry(floor.tileWidth + 0.025, 0.055, floor.tileDepth + 0.025)),
+          new THREE.LineBasicMaterial({ color: 0x22d3ee, depthTest: false, transparent: true, opacity: 0.95 }),
+        );
+        outline.position.set(
+          (tile.column - (floor.columns - 1) / 2) * (floor.tileWidth + floor.gap),
+          0.06,
+          -((floor.rows - 1) / 2 - tile.row) * (floor.tileDepth + floor.gap),
+        );
+        outline.renderOrder = 5;
+        group.add(outline);
+      }
+    }
     const label = labelSprite(floor.name);
     label.position.set(0, 0.22, -depth / 2 - 0.22);
     group.add(label);
