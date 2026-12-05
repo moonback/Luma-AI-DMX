@@ -26,9 +26,9 @@ export interface LedDanceFloorPatchResult {
 export const LED_DANCE_FLOOR_RGBW_PROFILE: FixtureProfile = profileSchema.parse({
   id: 'luma-led-floor-rgbw-4ch',
   name: 'Dalle LED RGBW générique (4 canaux)',
-  manufacturer: 'Luma (profil générique)',
+  manufacturer: 'Générique',
   type: 'other',
-  fictional: true,
+  fictional: false,
   physical: { panRange: 0, tiltRange: 0, beamAngle: 90, dimensions: { width: 0.5, height: 0.08, depth: 0.5 } },
   modes: [{
     name: 'RGBW 4ch',
