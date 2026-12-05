@@ -275,8 +275,8 @@ export function Stage3D({ values, groupFilter, inspector = true }: { values?: Fi
     }
   }, [selKey]);
   const t = useT();
-  const latest = useRef({ model, selection, groupFilter, prefs, stage, vis, follow, edit, tool, selSet, spin, solo });
-  latest.current = { model, selection, groupFilter, prefs, stage, vis, follow, edit, tool, selSet, spin, solo };
+  const latest = useRef({ model, selection, groupFilter, prefs, stage, vis, ledDanceFloors: project.ledDanceFloors, follow, edit, tool, selSet, spin, solo });
+  latest.current = { model, selection, groupFilter, prefs, stage, vis, ledDanceFloors: project.ledDanceFloors, follow, edit, tool, selSet, spin, solo };
   const api = useRef<StageApi | null>(null);
 
   useEffect(() => {
