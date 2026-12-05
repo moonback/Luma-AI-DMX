@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { VisualFixture } from '../../../core/visualizer/model';
+import type { LedDanceFloor } from '../../../core/model/ledDanceFloor';
 import type { StageGeometry } from '../../../core/visualizer/beam';
 import type { Project, StageMarker, StageProp, Truss } from '../../../core/model/schemas';
 import { JUNCTION_ARMS, trussSupports } from '../../../core/visualizer/truss';
@@ -330,6 +331,8 @@ export function buildEnvironment(
   trusses: readonly Truss[] = [],
   selected: string | null = null,
   props: readonly StageProp[] = [],
+  ledFloors: readonly LedDanceFloor[] = [],
+  fixtures: readonly VisualFixture[] = [],
 ): THREE.Group {
   const env = new THREE.Group();
   const { width: W, depth: D, wallHeight: H } = stage;
@@ -414,6 +417,53 @@ export function buildEnvironment(
     const tag = labelSprite(m.name);
     tag.position.set(m.x, m.height + 0.25, -m.y);
     env.add(tag);
+  }
+
+  // RGBW dance floors: one instanced mesh per floor keeps even a 64×64 tile grid inexpensive.
+  const fixtureById = new Map(fixtures.map((fixture) => [fixture.id, fixture]));
+  for (const floor of ledFloors) {
+    const group = new THREE.Group();
+    group.name = `led-floor:${floor.id}`;
+    group.position.set(floor.position.x, 0, -floor.position.y);
+    group.rotation.y = THREE.MathUtils.degToRad(floor.rotation);
+    const width = floor.columns * floor.tileWidth + (floor.columns - 1) * floor.gap;
+    const depth = floor.rows * floor.tileDepth + (floor.rows - 1) * floor.gap;
+    const base = new THREE.Mesh(
+      new THREE.BoxGeometry(width + 0.04, 0.055, depth + 0.04),
+      new THREE.MeshStandardMaterial({ color: 0x111722, roughness: 0.42, metalness: 0.55 }),
+    );
+    base.position.y = -0.035;
+    group.add(base);
+    const geometry = new THREE.BoxGeometry(floor.tileWidth, 0.045, floor.tileDepth);
+    const material = new THREE.MeshStandardMaterial({
+      color: 0xffffff, roughness: 0.3, metalness: 0.2,
+      emissive: 0xffffff, emissiveIntensity: 0.28,
+    });
+    const tiles = new THREE.InstancedMesh(geometry, material, floor.tiles.length);
+    tiles.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+    floor.tiles.forEach((tile, index) => {
+      const x = (tile.column - (floor.columns - 1) / 2) * (floor.tileWidth + floor.gap);
+      const y = ((floor.rows - 1) / 2 - tile.row) * (floor.tileDepth + floor.gap);
+      dummy.position.set(x, 0.025, -y);
+      dummy.updateMatrix();
+      tiles.setMatrixAt(index, dummy.matrix);
+      const fixture = fixtureById.get(tile.id);
+      if (!tile.enabled) color.setHex(0x171b24);
+      else if (fixture && tile.universe !== null && tile.address !== null) {
+        color.set(fixture.color);
+        color.multiplyScalar(Math.max(0.08, Math.min(1, fixture.intensity)));
+      } else color.setHex(0x343b49);
+      tiles.setColorAt(index, color);
+    });
+    tiles.instanceMatrix.needsUpdate = true;
+    if (tiles.instanceColor) tiles.instanceColor.needsUpdate = true;
+    group.add(tiles);
+    const label = labelSprite(floor.name);
+    label.position.set(0, 0.22, -depth / 2 - 0.22);
+    group.add(label);
+    env.add(group);
   }
 
   for (const t of trusses) env.add(buildTruss(t, t.id === selected));
