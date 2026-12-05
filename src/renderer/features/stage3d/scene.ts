@@ -12,7 +12,7 @@ import type { Project, StageProp, Truss } from '../../../core/model/schemas';
 import { followTruss, snapToTrusses, snapTrussEnds } from '../../../core/visualizer/truss';
 import { beamDirection, type StageGeometry } from '../../../core/visualizer/beam';
 import { buildRig, disposeGeometries, disposeRig, rigKey, updateRig, type Rig } from './rig';
-import { buildEnvironment, buildLowFog, disposeGroup, propObjectName, setLowFog, trussObjectName } from './environment';
+import { buildEnvironment, buildLowFog, disposeGroup, propObjectName, setLowFog, trussObjectName, updateLedDanceFloorColors } from './environment';
 import { disposeTextures } from './textures';
 import { buildPerformer, buildScreen, disposeScreen, screenKey, updatePerformer, updateScreen, type PerformerRig, type ScreenRig } from './actors';
 import { LIGHT_BUDGET, RealLights, applyAmbience, buildFloorReflector, disposeReflector, roomReflections, type AmbienceId, type FloorId } from './quality';
@@ -105,6 +105,8 @@ export interface StageLatest {
   prefs: Prefs;
   stage: StageGeometry;
   vis: Project['visualizer'];
+  ledDanceFloors: Project['ledDanceFloors'];
+  selectedLedTile: { floorId: string; tileId: string } | null;
   follow: string | null;
   edit: boolean;
   tool: 'translate' | 'rotate';
@@ -119,6 +121,7 @@ export interface StageUi {
   setError: (msg: string | null) => void;
   setDims: (s: string | null) => void;
   setHover: (h: { x: number; y: number; f: VisualFixture } | null) => void;
+  setLedTile: (selection: { floorId: string; tileId: string } | null) => void;
   setCtx: (c: { x: number; y: number; target: CtxTarget } | null) => void;
   setLights: (n: number) => void;
   setShadows: (n: number) => void;
@@ -127,7 +130,7 @@ export interface StageUi {
 
 /** Mounts the 3D view in `el`; null when WebGL is unavailable (the error goes to `ui.setError`). */
 export function mountStage3D(el: HTMLDivElement, latest: { readonly current: StageLatest }, ui: StageUi): { api: StageApi; dispose: () => void } | null {
-  const { setError, setDims, setHover, setCtx, setLights, setShadows, setFps } = ui;
+  const { setError, setDims, setHover, setLedTile, setCtx, setLights, setShadows, setFps } = ui;
   let renderer: THREE.WebGLRenderer;
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -321,6 +324,22 @@ export function mountStage3D(el: HTMLDivElement, latest: { readonly current: Sta
     const hit = ray.intersectObjects([...rigs.values()].flatMap((x) => x.bodies))[0];
     return hit?.object.userData.fixtureId as string | undefined;
   };
+  /** Pick an individual LED floor tile from its InstancedMesh instance index. */
+  const pickLedTile = (cx: number, cy: number): { floorId: string; tileId: string } | undefined => {
+    if (!env) return undefined;
+    const r = renderer.domElement.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), camera);
+    const meshes: THREE.InstancedMesh[] = [];
+    env.traverse((object) => {
+      if (object instanceof THREE.InstancedMesh && object.name === 'led-floor-tiles') meshes.push(object);
+    });
+    const hit = ray.intersectObjects(meshes, false)[0];
+    if (!hit || hit.instanceId === undefined) return undefined;
+    const floorId = hit.object.userData.floorId as string | undefined;
+    const tileIds = hit.object.userData.tileIds as string[] | undefined;
+    const tileId = tileIds?.[hit.instanceId];
+    return floorId && tileId ? { floorId, tileId } : undefined;
+  };
   let downAt = { x: 0, y: 0 };
   let lastHover = 0;
   const onDown = (e: PointerEvent) => { downAt = { x: e.clientX, y: e.clientY }; };
@@ -350,7 +369,15 @@ export function mountStage3D(el: HTMLDivElement, latest: { readonly current: Sta
     }
     const id = pick(e.clientX, e.clientY);
     const st = useStore.getState();
+    const ledTile = !id ? pickLedTile(e.clientX, e.clientY) : undefined;
+    if (ledTile) {
+      setLedTile(ledTile);
+      st.setSelection([]);
+      st.setSceneSel(null);
+      return;
+    }
     const set = !id ? pickSet(e.clientX, e.clientY) : undefined;
+    setLedTile(null);
     st.setSceneSel(set ?? null);
     if (set) st.setSelection([]);
     else if (!id) st.setSelection([]);
@@ -423,11 +450,11 @@ export function mountStage3D(el: HTMLDivElement, latest: { readonly current: Sta
     const now = performance.now();
     const { model: m, selection: sel, groupFilter: gf, prefs: p, stage: st, vis: cfg, follow: fid, edit: editing, tool: tl, selSet: selS, spin, solo } = latest.current;
     // Environment follows the stage layout, stage points, trusses, set pieces and the selection (fixtures never add a truss).
-    const k = `${JSON.stringify(st)}|${JSON.stringify(cfg.markers)}|${JSON.stringify(cfg.trusses)}|${propsKey(cfg.props)}|${selS?.id ?? ''}|${modelVersion()}`;
+    const k = `${JSON.stringify(st)}|${JSON.stringify(cfg.markers)}|${JSON.stringify(cfg.trusses)}|${propsKey(cfg.props)}|${JSON.stringify(latest.current.ledDanceFloors)}|${JSON.stringify(latest.current.selectedLedTile)}|${selS?.id ?? ''}|${modelVersion()}`;
     if (k !== envKey) {
       if (env) { scene.remove(env); disposeGroup(env); }
       if (fog) { scene.remove(fog); disposeGroup(fog); }
-      env = buildEnvironment(st, cfg.markers, cfg.trusses, selS?.id ?? null, cfg.props);
+      env = buildEnvironment(st, cfg.markers, cfg.trusses, selS?.id ?? null, cfg.props, latest.current.ledDanceFloors, m, latest.current.selectedLedTile);
       // Real-lighting mode: the set receives shadows, the trusses cast them.
       env.traverse((o) => { if (o instanceof THREE.Mesh) { o.receiveShadow = true; o.castShadow = !!(o.userData.trussId || o.userData.propId); } });
       fog = buildLowFog(st);
@@ -438,6 +465,7 @@ export function mountStage3D(el: HTMLDivElement, latest: { readonly current: Sta
       envKey = k;
       ambienceKey = ''; // the floor mirror follows the stage outline
     }
+    updateLedDanceFloorColors(env, latest.current.ledDanceFloors, m);
     const ak = `${p.ambience}|${p.floor}|${envKey}`;
     const lk = `${p.ambience}|${p.room}`;
     if (lk !== lightKey) { lightKey = lk; applyAmbience(p.ambience, scene, hemi, key, p.room); }

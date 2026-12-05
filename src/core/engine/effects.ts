@@ -48,12 +48,49 @@ function colorAt(colors: readonly string[], t: number): Rgb {
 /** Smoothed band levels (0..1) of the audio being played or heard; null when no fresh audio. */
 export interface AudioBands { bass: number; brightness: number }
 
+/** Orders spatial targets deterministically; fixtures without positions sort after positioned fixtures. */
+export function orderEffectTargets<T extends { fixture: { position?: { x: number; y: number } } }>(
+  targets: readonly T[],
+  order: 'patch' | 'row' | 'column' | 'snake' | 'centerOut',
+): T[] {
+  if (order === 'patch' || targets.length < 2) return [...targets];
+  const positioned = targets.filter((target) => target.fixture.position);
+  if (positioned.length !== targets.length) return [...targets];
+  const xs = positioned.map((target) => target.fixture.position!.x);
+  const ys = positioned.map((target) => target.fixture.position!.y);
+  const rows = [...new Set(ys)].sort((a, b) => b - a);
+  const centerX = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const centerY = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const compareRow = (a: T, b: T) => {
+    const dy = b.fixture.position!.y - a.fixture.position!.y;
+    return dy || a.fixture.position!.x - b.fixture.position!.x;
+  };
+  return [...positioned].sort((a, b) => {
+    const pa = a.fixture.position!, pb = b.fixture.position!;
+    if (order === 'row') return compareRow(a, b);
+    if (order === 'column') {
+      const dx = pa.x - pb.x;
+      return dx || pb.y - pa.y;
+    }
+    if (order === 'centerOut') {
+      const da = Math.hypot(pa.x - centerX, pa.y - centerY);
+      const db = Math.hypot(pb.x - centerX, pb.y - centerY);
+      return da - db || compareRow(a, b);
+    }
+    const rowDelta = pb.y - pa.y;
+    if (rowDelta) return rowDelta;
+    const rowIndex = rows.indexOf(pa.y);
+    return rowIndex % 2 === 0 ? pa.x - pb.x : pb.x - pa.x;
+  });
+}
+
 /**
  * Pure function: effect output for `phase` (cycles elapsed since start). Deterministic for a given input,
  * random effects use a seeded hash so the same seed/phase always yields the same values.
  * Band followers (bassFollow, brightnessColor) read `audio` and output nothing without it.
  */
 export function computeEffect(effect: Effect, phase: number, targets: readonly ResolvedFixture[], audio: AudioBands | null = null): FixtureValues {
+  targets = orderEffectTargets(targets, effect.params.spatialOrder);
   const out: FixtureValues = {};
   const n = targets.length;
   const [lo, hi] = range(effect);

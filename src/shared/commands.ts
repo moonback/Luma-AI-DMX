@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import type { CoreMessage } from './i18n';
 import {
-  addressSchema, attributeKeySchema, audioConfigSchema, cueListSchema, effectSchema, groupSchema, idSchema, nameSchema,
+  addressSchema, attributeKeySchema, audioConfigSchema, cueListSchema, effectSchema, fixtureSchema, groupSchema, idSchema, nameSchema,
   paletteSchema, sceneSchema, timelineSchema, universeSchema, unitSchema, songAnalysisSchema, SECTION_LABELS,
   stageShapeSchema, thrustSchema, stageMarkerSchema, stageViewSchema, trussSchema, fixtureMountSchema, performerSchema, screenSchema, propSchema,
-  hexColorSchema, moodSchema, SHOW_BEAMS, SHOW_EFFECTS, SHOW_EXTRAS, SHOW_MOVEMENTS, profileSchema,
+  hexColorSchema, moodSchema, ledDanceFloorSchema, SHOW_BEAMS, SHOW_EFFECTS, SHOW_EXTRAS, SHOW_MOVEMENTS, profileSchema,
 } from '../core/model/schemas';
 import { outputConfigSchema } from '../core/protocols/config';
 import { settingsSchema } from '../core/settings/settings';
@@ -79,6 +79,9 @@ export const commandSchema = z.discriminatedUnion('type', [
     type: z.literal('project.update'),
     meta: z.object({ name: nameSchema.optional(), show: z.string().trim().max(80).optional(), notes: z.string().max(5000).optional() }).optional(),
     show: z.object({ bpm: z.number().min(20).max(300).optional(), universes: z.number().int().min(1).max(64).optional() }).optional(),
+    ledDanceFloors: z.array(ledDanceFloorSchema).max(32).optional(),
+    patch: z.array(fixtureSchema).max(4096).optional(),
+    profiles: z.array(profileSchema).max(5000).optional(),
     // No `.default()` here: absent fields must stay absent so a partial update never resets the others.
     visualizer: z.object({
       stageWidth: z.number().min(2).max(200).optional(),

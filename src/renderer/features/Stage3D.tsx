@@ -6,7 +6,10 @@ import { act, newId } from '../api';
 import { useResolved } from '../components/ui';
 import { useT, type MessageKey } from '../i18n';
 import { buildVisualModel, type VisualFixture } from '../../core/visualizer/model';
-import type { Fixture, FixtureValues, Project } from '../../core/model/schemas';
+import { BUILTIN_PROFILES } from '../../core/fixtures/builtinProfiles';
+import { autoPatchLedDanceFloor, createLedDanceFloorGrid, mergeLedDanceFloorFixtures, mergeLedDanceFloorProfile, resizeLedDanceFloor, validateLedDanceFloorPatch } from '../../core/visualizer/ledDanceFloor';
+import { effectParamsSchema, type Effect, type Fixture, type FixtureValues, type Project } from '../../core/model/schemas';
+import type { LedDanceFloor, LedDanceFloorTile } from '../../core/model/ledDanceFloor';
 import { audienceGlare } from '../../core/visualizer/beam';
 import { stageGeometry } from './stage3d/environment';
 import { AMBIENCES, FLOORS, LIGHT_BUDGET, type AmbienceId, type FloorId } from './stage3d/quality';
@@ -240,7 +243,151 @@ export function Stage3D({ values, groupFilter, inspector = true }: { values?: Fi
   const [error, setError] = useState<string | null>(null);
   const [fps, setFps] = useState(0);
   const [hover, setHover] = useState<{ x: number; y: number; f: VisualFixture } | null>(null);
+  const [selectedLedTile, setSelectedLedTile] = useState<{ floorId: string; tileId: string } | null>(null);
+  const [expandedLedFloorId, setExpandedLedFloorId] = useState<string | null>(null);
+  const [selectedLedColor, setSelectedLedColor] = useState('#00C8FF');
   const setPrefs = (p: Partial<Prefs>) => setPrefsState((cur) => { const n = { ...cur, ...p }; savePrefs(n); return n; });
+  const updateLedFloor = (floorId: string, changes: Partial<LedDanceFloor>) => {
+    const current = project.ledDanceFloors.find((item) => item.id === floorId);
+    if (!current) return;
+    try {
+      let next: LedDanceFloor = { ...current, ...changes };
+      if (changes.rows !== undefined || changes.columns !== undefined) {
+        next = resizeLedDanceFloor(current, Number(next.rows), Number(next.columns), () => newId());
+        next = { ...next, ...changes };
+      }
+      const floors = project.ledDanceFloors.map((item) => item.id === floorId ? next : item);
+      const hasPatchedTiles = next.tiles.some((tile) => tile.universe !== null && tile.address !== null);
+      void act({
+        type: 'project.update',
+        ledDanceFloors: floors,
+        ...(hasPatchedTiles ? { patch: mergeLedDanceFloorFixtures(project.patch, floors) } : {}),
+      });
+    } catch (error) {
+      useStore.getState().toast({ kind: 'error', title: 'Modification de la piste refusée', detail: (error as Error).message });
+    }
+  };
+  const addLedFloor = () => {
+    const rows = 4, columns = 4;
+    const floor = {
+      id: newId(), name: `Piste LED ${project.ledDanceFloors.length + 1}`,
+      rows, columns, tileWidth: 0.5, tileDepth: 0.5, gap: 0.005,
+      position: { x: 0, y: project.visualizer.stageDepth / 2 }, rotation: 0,
+      tiles: createLedDanceFloorGrid(rows, columns, () => newId()),
+    };
+    void act({ type: 'project.update', ledDanceFloors: [...project.ledDanceFloors, floor] });
+  };
+  const occupiedLedRanges = (floorId: string) => project.patch
+    .filter((fixture) => !(fixture.tags.includes('led-dance-floor') && fixture.tags.includes(floorId)))
+    .map((fixture) => {
+      const profile = project.profiles.find((item) => item.id === fixture.profileId) ?? BUILTIN_PROFILES.find((item) => item.id === fixture.profileId);
+      const mode = profile?.modes.find((item) => item.name === fixture.mode);
+      return { universe: fixture.universe, address: fixture.address, channels: mode?.channels.length ?? 513 - fixture.address, label: fixture.name };
+    });
+  const updateLedTile = (floorId: string, tileId: string, changes: Partial<LedDanceFloorTile>) => {
+    const floor = project.ledDanceFloors.find((item) => item.id === floorId);
+    const tile = floor?.tiles.find((item) => item.id === tileId);
+    if (!floor || !tile) return;
+    const nextTile: LedDanceFloorTile = { ...tile, ...changes };
+    if (nextTile.universe !== null && nextTile.address !== null) {
+      const nextFloor = { ...floor, tiles: floor.tiles.map((item) => item.id === tileId ? nextTile : item) };
+      const issues = validateLedDanceFloorPatch(nextFloor, occupiedLedRanges(floorId));
+      if (issues.length) {
+        useStore.getState().toast({ kind: 'error', title: 'Adresse DMX refusée', detail: issues[0] });
+        return;
+      }
+    }
+    const floors = project.ledDanceFloors.map((item) => item.id === floorId
+      ? { ...item, tiles: item.tiles.map((entry) => entry.id === tileId ? nextTile : entry) } : item);
+    void act({
+      type: 'project.update', ledDanceFloors: floors,
+      patch: mergeLedDanceFloorFixtures(project.patch, floors),
+      profiles: mergeLedDanceFloorProfile(project.profiles),
+    });
+  };
+  const applyLedTileColor = async (tileId: string, color: string) => {
+    const floor = project.ledDanceFloors.find((item) => item.tiles.some((tile) => tile.id === tileId));
+    const tile = floor?.tiles.find((item) => item.id === tileId);
+    if (!floor || !tile || !tile.enabled || tile.universe === null || tile.address === null) {
+      useStore.getState().toast({ kind: 'error', title: 'Dalle non patchée', detail: 'Patchez et activez cette dalle avant de lui appliquer une couleur.' });
+      return;
+    }
+    const effect: Effect = {
+      id: newId(),
+      name: `Couleur ${color.toUpperCase()} · ${floor.name} · ${tile.row + 1}:${tile.column + 1}`,
+      type: 'colorCycle',
+      targets: { fixtureIds: [tile.id], groupIds: [] },
+      params: effectParamsSchema.parse({ colors: [color], speed: 0.01, phaseSpread: 0, spatialOrder: 'patch' }),
+      priority: 99,
+      blend: 'override',
+      duration: null,
+      trigger: 'manual',
+      origin: 'user',
+    };
+    if (await act({ type: 'effect.upsert', effect })) await act({ type: 'effect.start', id: effect.id });
+  };
+  const createLedFloorEffect = async (floorId: string, type: 'rainbow' | 'chase' | 'colorCycle' | 'pulse' | 'wave') => {
+    const floor = project.ledDanceFloors.find((item) => item.id === floorId);
+    if (!floor) return;
+    const fixtureIds = floor.tiles
+      .filter((tile) => tile.enabled && tile.universe !== null && tile.address !== null)
+      .map((tile) => tile.id);
+    if (!fixtureIds.length) {
+      useStore.getState().toast({ kind: 'error', title: 'Piste non patchée', detail: 'Patchez au moins une dalle avant de créer un effet.' });
+      return;
+    }
+    const labels = { rainbow: 'Arc-en-ciel', chase: 'Chenillard', colorCycle: 'Dégradé', pulse: 'Pulsation', wave: 'Vague' };
+    const effect: Effect = {
+      id: newId(),
+      name: `${labels[type]} · ${floor.name}`,
+      type,
+      targets: { fixtureIds, groupIds: [] },
+      params: effectParamsSchema.parse({
+        bpmSync: true,
+        beatsPerCycle: type === 'chase' ? 1 : 4,
+        phaseSpread: type === 'pulse' ? 0 : 1,
+        spatialOrder: type === 'chase' ? 'snake' : 'row',
+        attribute: 'dimmer',
+        width: 1,
+        colors: ['#FF0040', '#00A0FF', '#FFFFFF'],
+      }),
+      priority: 50,
+      blend: 'override',
+      duration: null,
+      trigger: 'manual',
+      origin: 'user',
+    };
+    if (await act({ type: 'effect.upsert', effect })) await act({ type: 'effect.start', id: effect.id });
+  };
+  const patchLedFloor = (floorId: string) => {
+    const floor = project.ledDanceFloors.find((item) => item.id === floorId);
+    if (!floor) return;
+    const occupied = occupiedLedRanges(floorId);
+    try {
+      const result = autoPatchLedDanceFloor(floor, 1, 1, occupied);
+      if (result.issues.length) {
+        useStore.getState().toast({ kind: 'error', title: 'Patch RGBW incomplet', detail: `${result.patched}/${floor.tiles.filter((tile) => tile.enabled).length} dalles adressées.` });
+      }
+      const floors = project.ledDanceFloors.map((item) => item.id === floor.id ? { ...item, tiles: result.tiles } : item);
+      void act({
+        type: 'project.update',
+        ledDanceFloors: floors,
+        patch: mergeLedDanceFloorFixtures(project.patch, floors),
+        profiles: mergeLedDanceFloorProfile(project.profiles),
+      });
+    } catch (error) {
+      useStore.getState().toast({ kind: 'error', title: 'Patch RGBW impossible', detail: (error as Error).message });
+    }
+  };
+  const removeLedFloor = async (floorId: string) => {
+    const floor = project.ledDanceFloors.find((item) => item.id === floorId);
+    if (!floor || !(await confirmAction({ title: 'Supprimer la piste LED', message: `« ${floor.name} » et ses fixtures patchées seront supprimées du projet.`, confirmLabel: 'Supprimer' }))) return;
+    void act({
+      type: 'project.update',
+      ledDanceFloors: project.ledDanceFloors.filter((item) => item.id !== floorId),
+      patch: project.patch.filter((fixture) => !fixture.tags.includes(floorId)),
+    });
+  };
 
   const vis = project.visualizer;
   const stage = useMemo(() => stageGeometry(vis, model), [vis, model]);
@@ -274,15 +421,27 @@ export function Stage3D({ values, groupFilter, inspector = true }: { values?: Fi
       setShowInspector(true);
     }
   }, [selKey]);
+  useEffect(() => {
+    if (!selectedLedTile) return;
+    const floor = project.ledDanceFloors.find((item) => item.id === selectedLedTile.floorId);
+    if (!floor?.tiles.some((tile) => tile.id === selectedLedTile.tileId)) {
+      setSelectedLedTile(null);
+      setExpandedLedFloorId(null);
+    }
+  }, [project.ledDanceFloors, selectedLedTile]);
   const t = useT();
-  const latest = useRef({ model, selection, groupFilter, prefs, stage, vis, follow, edit, tool, selSet, spin, solo });
-  latest.current = { model, selection, groupFilter, prefs, stage, vis, follow, edit, tool, selSet, spin, solo };
+  const latest = useRef({ model, selection, groupFilter, prefs, stage, vis, ledDanceFloors: project.ledDanceFloors, selectedLedTile, follow, edit, tool, selSet, spin, solo });
+  latest.current = { model, selection, groupFilter, prefs, stage, vis, ledDanceFloors: project.ledDanceFloors, selectedLedTile, follow, edit, tool, selSet, spin, solo };
+  const selectLedTile = (selection: { floorId: string; tileId: string } | null) => {
+    setSelectedLedTile(selection);
+    if (selection) setExpandedLedFloorId(selection.floorId);
+  };
   const api = useRef<StageApi | null>(null);
 
   useEffect(() => {
     const el = host.current;
     if (!el) return;
-    const mounted = mountStage3D(el, latest, { setError, setDims, setHover, setCtx, setLights, setShadows, setFps });
+    const mounted = mountStage3D(el, latest, { setError, setDims, setHover, setLedTile: selectLedTile, setCtx, setLights, setShadows, setFps });
     if (!mounted) return;
     api.current = mounted.api;
     return () => {
@@ -427,6 +586,93 @@ export function Stage3D({ values, groupFilter, inspector = true }: { values?: Fi
               </label>
             </>
           )}
+        </div>
+
+        {/* Pistes LED RGBW */}
+        <div className="stage3d-group" role="group" aria-label="Pistes LED RGBW" data-testid="led-floor-tools">
+          <button className="chip stage3d-btn" onClick={addLedFloor} title="Ajouter une piste de dalles RGBW" data-testid="led-floor-add"><Plus size={13} /> <span className="lbl">Piste LED</span></button>
+          {project.ledDanceFloors.map((floor) => {
+            const patched = floor.tiles.filter((tile) => tile.enabled && tile.universe !== null && tile.address !== null).length;
+            return (
+              <span key={floor.id} className="row" style={{ gap: 3 }}>
+                <span className="small dim" title={floor.name}>{patched}/{floor.tiles.filter((tile) => tile.enabled).length}</span>
+                <button className="chip stage3d-btn" onClick={() => patchLedFloor(floor.id)} title={`Patch automatique RGBW — ${floor.name}`} data-testid={`led-floor-patch-${floor.id}`}><Lightbulb size={12} /><span className="lbl">Patch</span></button>
+                <details className="stage3d-floor-editor" style={{ position: "relative" }} open={expandedLedFloorId === floor.id} onToggle={(e) => setExpandedLedFloorId(e.currentTarget.open ? floor.id : null)} data-testid={`led-floor-editor-${floor.id}`}>
+                  <summary className="chip stage3d-btn" title={`Modifier ${floor.name}`}><SlidersHorizontal size={12} /><span className="lbl">Éditer</span></summary>
+                  <div className="stage3d-pop" role="group" aria-label={`Paramètres de ${floor.name}`}>
+                    <label className="small">Nom <input aria-label="Nom de la piste" defaultValue={floor.name} onBlur={(e) => { if (e.currentTarget.value.trim() && e.currentTarget.value !== floor.name) updateLedFloor(floor.id, { name: e.currentTarget.value.trim() }); }} /></label>
+                    <div className="row">
+                      <label className="small">Rangées <input aria-label="Nombre de rangées" type="number" min={1} max={64} defaultValue={floor.rows} onBlur={(e) => { const n = Math.max(1, Math.min(64, Math.trunc(Number(e.currentTarget.value) || floor.rows))); if (n !== floor.rows) updateLedFloor(floor.id, { rows: n }); }} /></label>
+                      <label className="small">Colonnes <input aria-label="Nombre de colonnes" type="number" min={1} max={64} defaultValue={floor.columns} onBlur={(e) => { const n = Math.max(1, Math.min(64, Math.trunc(Number(e.currentTarget.value) || floor.columns))); if (n !== floor.columns) updateLedFloor(floor.id, { columns: n }); }} /></label>
+                    </div>
+                    <div className="row">
+                      <label className="small">Largeur (m) <input aria-label="Largeur d'une dalle" type="number" min={0.01} max={5} step={0.01} defaultValue={floor.tileWidth} onBlur={(e) => { const n = Number(e.currentTarget.value); if (Number.isFinite(n) && n > 0 && n <= 5 && n !== floor.tileWidth) updateLedFloor(floor.id, { tileWidth: n }); }} /></label>
+                      <label className="small">Profondeur (m) <input aria-label="Profondeur d'une dalle" type="number" min={0.01} max={5} step={0.01} defaultValue={floor.tileDepth} onBlur={(e) => { const n = Number(e.currentTarget.value); if (Number.isFinite(n) && n > 0 && n <= 5 && n !== floor.tileDepth) updateLedFloor(floor.id, { tileDepth: n }); }} /></label>
+                    </div>
+                    <div className="row">
+                      <label className="small">Écart (m) <input aria-label="Espacement des dalles" type="number" min={0} max={0.2} step={0.001} defaultValue={floor.gap} onBlur={(e) => { const n = Number(e.currentTarget.value); if (Number.isFinite(n) && n >= 0 && n <= 0.2 && n !== floor.gap) updateLedFloor(floor.id, { gap: n }); }} /></label>
+                      <label className="small">Rotation (°) <input aria-label="Rotation de la piste" type="number" min={-360} max={360} defaultValue={floor.rotation} onBlur={(e) => { const n = Number(e.currentTarget.value); if (Number.isFinite(n) && n >= -360 && n <= 360 && n !== floor.rotation) updateLedFloor(floor.id, { rotation: n }); }} /></label>
+                    </div>
+                    <div className="small dim">Effets rapides · synchronisés au BPM</div>
+                    <div className="row wrap">
+                      <button type="button" className="chip stage3d-btn" onClick={() => void createLedFloorEffect(floor.id, 'rainbow')}><Sparkles size={12} />Arc-en-ciel</button>
+                      <button type="button" className="chip stage3d-btn" onClick={() => void createLedFloorEffect(floor.id, 'chase')}><Sparkles size={12} />Chenillard</button>
+                      <button type="button" className="chip stage3d-btn" onClick={() => void createLedFloorEffect(floor.id, 'colorCycle')}><Sparkles size={12} />Dégradé</button>
+                      <button type="button" className="chip stage3d-btn" onClick={() => void createLedFloorEffect(floor.id, 'pulse')}><Sparkles size={12} />Pulsation</button>
+                      <button type="button" className="chip stage3d-btn" onClick={() => void createLedFloorEffect(floor.id, 'wave')}><Sparkles size={12} />Vague</button>
+                    </div>
+                                        <div className="small dim">Sélectionner une dalle</div>
+                    <div className="stage3d-floor-tiles" role="group" aria-label="Sélection des dalles">
+                      <label className="small">Rangée
+                        <select value={(floor.tiles.find((tile) => tile.id === selectedLedTile?.tileId && selectedLedTile.floorId === floor.id)?.row ?? 0) + 1} onChange={(e) => {
+                          const row = Number(e.currentTarget.value) - 1;
+                          const current = floor.tiles.find((tile) => tile.id === selectedLedTile?.tileId && selectedLedTile.floorId === floor.id);
+                          const tile = floor.tiles.find((item) => item.row === row && item.column === (current?.column ?? 0));
+                          if (tile) setSelectedLedTile({ floorId: floor.id, tileId: tile.id });
+                        }}>
+                          {Array.from({ length: floor.rows }, (_, index) => <option key={index} value={index + 1}>{index + 1}</option>)}
+                        </select>
+                      </label>
+                      <label className="small">Colonne
+                        <select value={(floor.tiles.find((tile) => tile.id === selectedLedTile?.tileId && selectedLedTile.floorId === floor.id)?.column ?? 0) + 1} onChange={(e) => {
+                          const column = Number(e.currentTarget.value) - 1;
+                          const current = floor.tiles.find((tile) => tile.id === selectedLedTile?.tileId && selectedLedTile.floorId === floor.id);
+                          const tile = floor.tiles.find((item) => item.row === (current?.row ?? 0) && item.column === column);
+                          if (tile) setSelectedLedTile({ floorId: floor.id, tileId: tile.id });
+                        }}>
+                          {Array.from({ length: floor.columns }, (_, index) => <option key={index} value={index + 1}>{index + 1}</option>)}
+                        </select>
+                      </label>
+                    </div>
+                    {selectedLedTile?.floorId === floor.id && (() => {
+                      const tile = floor.tiles.find((item) => item.id === selectedLedTile.tileId);
+                      if (!tile) return null;
+                      return (
+                        <div className="stage3d-floor-tile-settings">
+                          <div className="small">Dalle {tile.row + 1}:{tile.column + 1}</div>
+                          <label className="small">Couleur individuelle
+                            <input aria-label="Couleur individuelle de la dalle" type="color" value={selectedLedColor} onChange={(e) => setSelectedLedColor(e.currentTarget.value.toUpperCase())} disabled={!tile.enabled || tile.universe === null || tile.address === null} />
+                          </label>
+                          <button type="button" className="chip stage3d-btn" disabled={!tile.enabled || tile.universe === null || tile.address === null} onClick={() => void applyLedTileColor(tile.id, selectedLedColor)}>Appliquer la couleur</button>
+                          <label className="row small"><input type="checkbox" checked={tile.enabled} onChange={(e) => updateLedTile(floor.id, tile.id, { enabled: e.currentTarget.checked, ...(e.currentTarget.checked ? {} : { universe: null, address: null }) })} /> Activée</label>
+                          <div className="row">
+                            <label className="small">Univers <input aria-label="Univers DMX de la dalle" type="number" min={1} max={64} defaultValue={tile.universe ?? 1} onBlur={(e) => { const n = Math.trunc(Number(e.currentTarget.value)); if (Number.isInteger(n) && n >= 1 && n <= 64 && n !== tile.universe) updateLedTile(floor.id, tile.id, { universe: n, address: tile.address ?? 1 }); }} /></label>
+                            <label className="small">Adresse <input aria-label="Adresse DMX de la dalle" type="number" min={1} max={509} defaultValue={tile.address ?? 1} onBlur={(e) => { const n = Math.trunc(Number(e.currentTarget.value)); if (Number.isInteger(n) && n >= 1 && n <= 509 && n !== tile.address) updateLedTile(floor.id, tile.id, { universe: tile.universe ?? 1, address: n }); }} /></label>
+                          </div>
+                          <button type="button" className="chip stage3d-btn" onClick={() => updateLedTile(floor.id, tile.id, { universe: null, address: null })}>Retirer le patch</button>
+                        </div>
+                      );
+                    })()}
+                    <div className="row">
+                      <label className="small">Position X (m) <input aria-label="Position X" type="number" min={-100} max={100} step={0.1} defaultValue={floor.position.x} onBlur={(e) => { const n = Number(e.currentTarget.value); if (Number.isFinite(n) && n >= -100 && n <= 100 && n !== floor.position.x) updateLedFloor(floor.id, { position: { ...floor.position, x: n } }); }} /></label>
+                      <label className="small">Position Y (m) <input aria-label="Position Y" type="number" min={-100} max={100} step={0.1} defaultValue={floor.position.y} onBlur={(e) => { const n = Number(e.currentTarget.value); if (Number.isFinite(n) && n >= -100 && n <= 100 && n !== floor.position.y) updateLedFloor(floor.id, { position: { ...floor.position, y: n } }); }} /></label>
+                    </div>
+                  </div>
+                </details>
+                <button className="chip stage3d-btn icon-only" onClick={() => void removeLedFloor(floor.id)} title={`Supprimer ${floor.name}`} aria-label={`Supprimer ${floor.name}`} data-testid={`led-floor-delete-${floor.id}`}><Trash2 size={12} /></button>
+              </span>
+            );
+          })}
         </div>
 
         {/* Rendu */}

@@ -689,6 +689,15 @@ span.chip { display: inline-flex; align-items: center; gap: 2px; cursor: default
 .stage3d-status .badge { pointer-events: auto; }
 .stage3d-sep { width: 1px; height: 18px; background: var(--border); }
 .stage3d-pop { position: absolute; top: calc(100% + 6px); right: 0; width: 290px; display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: var(--radius); background: rgba(18, 22, 32, 0.96); border: 1px solid var(--border-strong); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45); z-index: 4; }
+.stage3d-floor-editor > summary { list-style: none; }
+.stage3d-floor-editor > summary::-webkit-details-marker { display: none; }
+.stage3d-floor-editor[open] > summary { background: rgba(139, 92, 246, 0.18); color: var(--text); }
+.stage3d-floor-editor > .stage3d-pop { width: 320px; max-height: min(70vh, 560px); overflow: auto; }
+.stage3d-floor-editor .stage3d-pop label { display: flex; flex-direction: column; align-items: stretch; gap: 3px; flex: 1; min-width: 0; }
+.stage3d-floor-editor .stage3d-pop input:not([type="checkbox"]), .stage3d-floor-editor .stage3d-pop select { width: 100%; min-width: 0; height: 26px; padding: 3px 6px; border-radius: 4px; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+.stage3d-floor-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.stage3d-floor-tile-settings { display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; background: rgba(255,255,255,0.025); }
+.stage3d-floor-tile-settings .row { gap: 8px; }
 .stage3d-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
 .stage3d-presets .chip { justify-content: center; font-size: 11px; padding: 3px 6px; }
 .stage3d-inspector { position: absolute; top: 54px; right: 12px; width: 230px; max-height: calc(100% - 110px); overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: var(--radius); background: rgba(18, 22, 32, 0.94); border: 1px solid var(--border-strong); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); backdrop-filter: blur(8px); z-index: 3; }

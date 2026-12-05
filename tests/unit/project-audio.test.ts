@@ -37,6 +37,15 @@ describe('format de projet', () => {
     expect(project.visualizer.stageWidth).toBe(12);
   });
 
+  it('migre un projet v3 vers v4 sans perdre les données et initialise les pistes LED', () => {
+    const current = createProject('Piste RGBW');
+    const v3 = { ...current, version: 3, ledDanceFloors: undefined };
+    const { project, migratedFrom } = parseProject(JSON.stringify(v3));
+    expect(migratedFrom).toBe(3);
+    expect(project.ledDanceFloors).toEqual([]);
+    expect(project.meta.name).toBe('Piste RGBW');
+  });
+
   it('signale fichier corrompu, mauvais format, version future et données invalides', () => {
     const kind = (text: string) => { try { parseProject(text); return 'ok'; } catch (e) { return (e as ProjectLoadError).kind; } };
     expect(kind('{ "format": "luma')).toBe('corrupt-json');

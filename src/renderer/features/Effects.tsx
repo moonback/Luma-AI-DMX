@@ -57,6 +57,15 @@ function Editor({ effect }: { effect: Effect }) {
             <option value="forward">Avant</option><option value="reverse">Arrière</option><option value="pingpong">Aller-retour</option>
           </select>
         </Field>
+        <Field label="Ordre spatial" hint="Pour les dalles LED : définit le parcours des vagues, chenillards et dégradés">
+          <select className="select" value={p.spatialOrder} onChange={(e) => setP({ spatialOrder: e.target.value as typeof p.spatialOrder })}>
+            <option value="patch">Ordre du patch</option>
+            <option value="row">Rangées (gauche à droite)</option>
+            <option value="column">Colonnes (haut en bas)</option>
+            <option value="snake">Serpentin</option>
+            <option value="centerOut">Centre vers l'extérieur</option>
+          </select>
+        </Field>
         {usesAttr && (
           <Field label="Attribut">
             <select className="select" value={p.attribute} onChange={(e) => setP({ attribute: e.target.value })}>
