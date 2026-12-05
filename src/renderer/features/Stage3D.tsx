@@ -244,6 +244,7 @@ export function Stage3D({ values, groupFilter, inspector = true }: { values?: Fi
   const [fps, setFps] = useState(0);
   const [hover, setHover] = useState<{ x: number; y: number; f: VisualFixture } | null>(null);
   const [selectedLedTile, setSelectedLedTile] = useState<{ floorId: string; tileId: string } | null>(null);
+  const [expandedLedFloorId, setExpandedLedFloorId] = useState<string | null>(null);
   const [selectedLedColor, setSelectedLedColor] = useState('#00C8FF');
   const setPrefs = (p: Partial<Prefs>) => setPrefsState((cur) => { const n = { ...cur, ...p }; savePrefs(n); return n; });
   const updateLedFloor = (floorId: string, changes: Partial<LedDanceFloor>) => {
@@ -423,12 +424,16 @@ export function Stage3D({ values, groupFilter, inspector = true }: { values?: Fi
   const t = useT();
   const latest = useRef({ model, selection, groupFilter, prefs, stage, vis, ledDanceFloors: project.ledDanceFloors, selectedLedTile, follow, edit, tool, selSet, spin, solo });
   latest.current = { model, selection, groupFilter, prefs, stage, vis, ledDanceFloors: project.ledDanceFloors, selectedLedTile, follow, edit, tool, selSet, spin, solo };
+  const selectLedTile = (selection: { floorId: string; tileId: string } | null) => {
+    setSelectedLedTile(selection);
+    if (selection) setExpandedLedFloorId(selection.floorId);
+  };
   const api = useRef<StageApi | null>(null);
 
   useEffect(() => {
     const el = host.current;
     if (!el) return;
-    const mounted = mountStage3D(el, latest, { setError, setDims, setHover, setLedTile: setSelectedLedTile, setCtx, setLights, setShadows, setFps });
+    const mounted = mountStage3D(el, latest, { setError, setDims, setHover, setLedTile: selectLedTile, setCtx, setLights, setShadows, setFps });
     if (!mounted) return;
     api.current = mounted.api;
     return () => {
@@ -584,7 +589,7 @@ export function Stage3D({ values, groupFilter, inspector = true }: { values?: Fi
               <span key={floor.id} className="row" style={{ gap: 3 }}>
                 <span className="small dim" title={floor.name}>{patched}/{floor.tiles.filter((tile) => tile.enabled).length}</span>
                 <button className="chip stage3d-btn" onClick={() => patchLedFloor(floor.id)} title={`Patch automatique RGBW — ${floor.name}`} data-testid={`led-floor-patch-${floor.id}`}><Lightbulb size={12} /><span className="lbl">Patch</span></button>
-                <details className="stage3d-floor-editor" style={{ position: "relative" }} data-testid={`led-floor-editor-${floor.id}`}>
+                <details className="stage3d-floor-editor" style={{ position: "relative" }} open={expandedLedFloorId === floor.id} onToggle={(e) => setExpandedLedFloorId(e.currentTarget.open ? floor.id : null)} data-testid={`led-floor-editor-${floor.id}`}>
                   <summary className="chip stage3d-btn" title={`Modifier ${floor.name}`}><SlidersHorizontal size={12} /><span className="lbl">Éditer</span></summary>
                   <div className="stage3d-pop" role="group" aria-label={`Paramètres de ${floor.name}`}>
                     <label className="small">Nom <input aria-label="Nom de la piste" defaultValue={floor.name} onBlur={(e) => { if (e.currentTarget.value.trim() && e.currentTarget.value !== floor.name) updateLedFloor(floor.id, { name: e.currentTarget.value.trim() }); }} /></label>
